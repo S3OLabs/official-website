@@ -1,0 +1,276 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AccountStatus {
+  ACTIVE
+  SUSPENDED
+  PENDING
+}
+
+enum SessionStatus {
+  ACTIVE
+  REVOKED
+  EXPIRED
+}
+
+enum MfaType {
+  TOTP
+}
+
+model User {
+  id                      String                    @id @default(uuid())
+  email                   String                    @unique
+  passwordHash            String
+  emailVerified           Boolean                   @default(false)
+  accountStatus           AccountStatus             @default(PENDING)
+  failedLoginAttempts     Int                       @default(0)
+  lockedUntil             DateTime?
+  mfaEnabled              Boolean                   @default(false)
+  createdAt               DateTime                  @default(now())
+  updatedAt               DateTime                  @updatedAt
+  lastLoginAt             DateTime?
+  authorizationVersion    Int                       @default(1)
+  roles                   UserRole[]
+  sessions                Session[]
+  mfaCredentials          MfaCredential[]
+  recoveryCodes            RecoveryCode[]
+  passwordResetTokens     PasswordResetToken[]
+  emailVerificationTokens EmailVerificationToken[]
+  securityEvents          SecurityEvent[]
+  activityLogs            ActivityLog[]
+}
+
+model Role {
+  id          String           @id @default(uuid())
+  name        String           @unique
+  permissions RolePermission[]
+  users       UserRole[]
+}
+
+model Permission {
+  id    String           @id @default(uuid())
+  key   String           @unique
+  roles RolePermission[]
+}
+
+model UserRole {
+  userId String
+  roleId String
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role   Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  @@id([userId, roleId])
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  @@id([roleId, permissionId])
+}
+
+model Session {
+  id                String         @id @default(uuid())
+  userId            String
+  createdAt         DateTime       @default(now())
+  lastActivityAt    DateTime       @default(now())
+  lastRefreshAt     DateTime?
+  idleExpiresAt     DateTime
+  absoluteExpiresAt DateTime
+  revokedAt         DateTime?
+  revokeReason      String?
+  ipAddress         String?
+  userAgent         String?
+  deviceName        String?
+  status            SessionStatus  @default(ACTIVE)
+  familyId          String         @unique
+  user              User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refreshTokens     RefreshToken[]
+  @@index([userId, status])
+}
+
+model RefreshToken {
+  id         String    @id @default(uuid())
+  sessionId  String
+  tokenHash  String    @unique
+  familyId   String
+  expiresAt  DateTime
+  consumedAt DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+  session    Session   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  @@index([familyId])
+}
+
+model MfaCredential {
+  id              String   @id @default(uuid())
+  userId          String
+  encryptedSecret String
+  type            MfaType  @default(TOTP)
+  verifiedAt      DateTime?
+  createdAt       DateTime @default(now())
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model RecoveryCode {
+  id        String    @id @default(uuid())
+  userId    String
+  codeHash  String    @unique
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model EmailVerificationToken {
+  id        String    @id @default(uuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model SecurityEvent {
+  id        String   @id @default(uuid())
+  userId    String?
+  eventType String
+  ipAddress String?
+  userAgent String?
+  metadata  Json?
+  createdAt DateTime @default(now())
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  @@index([eventType, createdAt])
+}
+
+model LoginAttempt {
+  id                  String   @id @default(uuid())
+  emailIdentifierHash String
+  ipAddress           String?
+  success             Boolean
+  createdAt           DateTime @default(now())
+  @@index([emailIdentifierHash, createdAt])
+}
+
+model Page {
+  id        String        @id @default(uuid())
+  slug      String        @unique
+  title     String
+  status    String        @default("DRAFT")
+  seo       Json?
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  sections  PageSection[]
+}
+
+model PageSection {
+  id        String @id @default(uuid())
+  pageId    String
+  type      String
+  sortOrder Int
+  data      Json
+  page      Page   @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  @@index([pageId, sortOrder])
+}
+
+model Service {
+  id               String   @id @default(uuid())
+  slug             String   @unique
+  title            String
+  shortDescription String
+  fullDescription  String?
+  status           String   @default("DRAFT")
+  category         String   @default("")
+  image            String   @default("")
+  seo              Json?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+model ContactSubmission {
+  id        String   @id @default(uuid())
+  name      String
+  email     String
+  message   String
+  ipAddress String?
+  createdAt DateTime @default(now())
+  @@index([createdAt])
+}
+
+model Project {
+  id           String   @id @default(uuid())
+  slug         String   @unique
+  name         String
+  overview     String
+  status       String   @default("DRAFT")
+  technologies String[]
+  category     String   @default("")
+  image        String   @default("")
+  url          String   @default("")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model BlogPost {
+  id          String    @id @default(uuid())
+  slug        String    @unique
+  title       String
+  excerpt     String
+  content     String
+  category    String    @default("")
+  tags        String[]  @default([])
+  image       String    @default("")
+  status      String    @default("DRAFT")
+  publishedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model TeamMember {
+  id        String   @id @default(uuid())
+  name      String
+  role      String
+  image     String   @default("")
+  sortOrder Int      @default(0)
+  visible   Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model MediaAsset {
+  id        String   @id @default(uuid())
+  key       String   @unique
+  url       String
+  mimeType  String
+  size      Int
+  createdAt DateTime @default(now())
+}
+
+model ActivityLog {
+  id        String   @id @default(uuid())
+  actorId   String?
+  action    String
+  resource  String?
+  result    String
+  ipAddress String?
+  metadata  Json?
+  createdAt DateTime @default(now())
+  actor     User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  @@index([createdAt])
+}

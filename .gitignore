@@ -1,0 +1,10 @@
+node_modules/
+.next/
+dist/
+backend/.env
+frontend/.env.local
+backend/uploads/
+.env
+coverage/
+*.log
+admin-credentials.local.txt

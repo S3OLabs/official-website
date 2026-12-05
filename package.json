@@ -1,0 +1,23 @@
+{
+  "name": "s3olabs-platform",
+  "private": true,
+  "workspaces": [
+    "frontend",
+    "backend"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev --workspace frontend\" \"npm run start:dev --workspace backend\"",
+    "build": "npm run build --workspace frontend && npm run build --workspace backend",
+    "db:generate": "npm run --workspace backend prisma:generate",
+    "db:migrate": "npm run --workspace backend prisma:migrate",
+    "db:deploy": "npm run --workspace backend prisma:deploy",
+    "db:setup": "npm run --workspace backend prisma:seed",
+    "test": "npm run --workspace backend test"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  },
+  "dependencies": {
+    "@prisma/debug": "^6.2.1"
+  }
+}

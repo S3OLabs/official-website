@@ -1,0 +1,36 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: s3olabs
+      POSTGRES_PASSWORD: s3olabs_dev
+      POSTGRES_DB: s3olabs
+    ports: ["5432:5432"]
+    volumes: ["s3olabs-postgres:/var/lib/postgresql/data"]
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+  nginx:
+    image: nginx:1.27-alpine
+    ports: ["8080:80"]
+    volumes: ["./infrastructure/nginx.conf:/etc/nginx/nginx.conf:ro"]
+    depends_on: [frontend, backend]
+  frontend:
+    build: ./frontend
+    environment: ["API_INTERNAL_URL=http://backend:4000"]
+    ports: ["3000:3000"]
+    depends_on: [backend]
+  backend:
+    build: ./backend
+    env_file: ./backend/.env.example
+    environment:
+      DATABASE_URL: postgresql://s3olabs:s3olabs_dev@postgres:5432/s3olabs?schema=public
+      REDIS_URL: redis://redis:6379
+      PORT: 4000
+      FRONTEND_ORIGIN: http://localhost:3000,http://127.0.0.1:3000
+    ports: ["4000:4000"]
+    volumes: ["s3olabs-media:/app/uploads"]
+    depends_on: [postgres, redis]
+volumes:
+  s3olabs-postgres:
+  s3olabs-media:
