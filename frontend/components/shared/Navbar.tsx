@@ -4,6 +4,7 @@ import { ArrowRight, Moon, Sun } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { AnchorHTMLAttributes } from 'react';
 import { useUi } from '@/contexts/UiProvider';
+import { BrandLogo } from './BrandLogo';
 
 type NavItem = { label: string; href: string; section?: string };
 
@@ -120,7 +121,7 @@ export function Navbar() {
   return (
     <>
     {/* In-flow spacer: the strip behind the bar scrolls away with the page instead of fading over it. */}
-    <div aria-hidden className="h-[72px] bg-white transition-colors dark:bg-gray-900" />
+    <div aria-hidden className="h-[72px] bg-gray-900" />
     <header ref={shellRef} className="nav-shell pointer-events-none fixed inset-x-0 top-0 z-50 h-[72px]">
       <div aria-hidden className="fixed inset-x-0 top-0 z-10 h-[2px]">
         <div
@@ -141,9 +142,10 @@ export function Navbar() {
       <div className="nav-pill nav-enter pointer-events-auto relative mx-auto flex items-center justify-between">
         <Link
           href="/"
-          className="font-[family-name:var(--font-space)] text-[15px] font-bold tracking-[.16em] text-gray-900 dark:text-white"
+          aria-label="S3O Labs home"
+          className="shrink-0 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-500"
         >
-          S3O Labs
+          <BrandLogo variant="wordmark" decorative priority />
         </Link>
 
         <nav
@@ -154,7 +156,7 @@ export function Navbar() {
         >
           <span
             aria-hidden
-            className={`absolute left-0 top-0 h-full rounded-full bg-gray-900/[0.06] ease-[cubic-bezier(.16,1,.3,1)] dark:bg-white/10 ${
+            className={`absolute left-0 top-0 h-full rounded-full bg-white/10 ease-[cubic-bezier(.16,1,.3,1)] ${
               indicator.slide ? 'transition-[transform,width,opacity] duration-300' : 'transition-opacity duration-300'
             } ${indicator.show ? 'opacity-100' : 'opacity-0'}`}
             style={{ width: indicator.width, transform: `translateX(${indicator.left}px)` }}
@@ -170,8 +172,8 @@ export function Navbar() {
               onBlur={() => setHovered(null)}
               className={`relative rounded-full px-3.5 py-2 text-[13px] font-medium outline-none transition-colors duration-300 focus-visible:ring-2 focus-visible:ring-indigo-500/60 ${
                 item.label === target
-                  ? 'text-gray-950 dark:text-white'
-                  : 'text-gray-600 hover:text-gray-950 dark:text-gray-300 dark:hover:text-white'
+                  ? 'text-white'
+                  : 'text-gray-300 hover:text-white'
               }`}
             >
               {item.label}
@@ -184,7 +186,7 @@ export function Navbar() {
             type="button"
             onClick={toggleDarkMode}
             aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="relative grid h-9 w-9 place-items-center rounded-full text-gray-500 transition-colors duration-300 hover:bg-gray-900/[0.06] hover:text-gray-900 dark:text-gray-400 dark:hover:bg-white/10 dark:hover:text-white"
+            className="relative grid h-9 w-9 place-items-center rounded-full text-gray-400 transition-colors duration-300 hover:bg-white/10 hover:text-white"
           >
             <Moon
               size={16}
@@ -197,7 +199,7 @@ export function Navbar() {
           </button>
           <Link
             href="/login"
-            className="hidden h-9 items-center rounded-full px-3.5 text-[13px] font-medium text-gray-600 transition-colors duration-300 hover:text-gray-950 dark:text-gray-300 dark:hover:text-white lg:inline-flex"
+            className="hidden h-9 items-center rounded-full px-3.5 text-[13px] font-medium text-gray-300 transition-colors duration-300 hover:text-white lg:inline-flex"
           >
             Sign in
           </Link>
@@ -214,7 +216,7 @@ export function Navbar() {
             aria-expanded={open}
             aria-controls="mobile-nav"
             aria-label={open ? 'Close menu' : 'Open menu'}
-            className="relative grid h-9 w-9 place-items-center rounded-full text-gray-900 transition-colors duration-300 hover:bg-gray-900/[0.06] dark:text-white dark:hover:bg-white/10 lg:hidden"
+            className="relative grid h-9 w-9 place-items-center rounded-full text-white transition-colors duration-300 hover:bg-white/10 lg:hidden"
           >
             <span
               className={`absolute h-[1.5px] w-4 rounded-full bg-current transition-transform duration-300 ${
@@ -232,7 +234,7 @@ export function Navbar() {
 
       <div
         id="mobile-nav"
-        className={`pointer-events-auto absolute inset-x-3 top-[76px] max-h-[calc(100svh-92px)] origin-top overflow-y-auto rounded-3xl border border-gray-200/80 bg-white/95 p-3 shadow-[0_24px_60px_-20px_rgba(15,23,42,0.35)] backdrop-blur-xl transition-all duration-300 ease-[cubic-bezier(.16,1,.3,1)] dark:border-white/10 dark:bg-gray-900/90 dark:shadow-[0_24px_60px_-20px_rgba(0,0,0,0.85)] sm:inset-x-4 lg:hidden ${
+        className={`pointer-events-auto absolute inset-x-3 top-[76px] max-h-[calc(100svh-92px)] origin-top overflow-y-auto rounded-3xl border border-white/10 bg-gray-900/90 p-3 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.85)] backdrop-blur-xl transition-all duration-300 ease-[cubic-bezier(.16,1,.3,1)] sm:inset-x-4 lg:hidden ${
           open ? 'visible translate-y-0 scale-100 opacity-100' : 'invisible -translate-y-2 scale-[0.98] opacity-0'
         }`}
       >
@@ -248,20 +250,20 @@ export function Navbar() {
                 open ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0'
               } ${
                 item.label === activeLabel
-                  ? 'bg-gray-900/[0.05] text-gray-950 dark:bg-white/[0.08] dark:text-white'
-                  : 'text-gray-600 dark:text-gray-300'
+                  ? 'bg-white/[0.08] text-white'
+                  : 'text-gray-300'
               }`}
             >
               {item.label}
-              <ArrowRight size={15} className="text-gray-400 dark:text-gray-500" />
+              <ArrowRight size={15} className="text-gray-500" />
             </NavAnchor>
           ))}
         </nav>
-        <div className="mt-2 grid grid-cols-2 gap-2 border-t border-gray-200/80 pt-3 dark:border-white/10">
+        <div className="mt-2 grid grid-cols-2 gap-2 border-t border-white/10 pt-3">
           <Link
             href="/login"
             onClick={() => setOpen(false)}
-            className="inline-flex h-11 items-center justify-center rounded-full border border-gray-300 text-sm font-medium text-gray-900 dark:border-white/15 dark:text-white"
+            className="inline-flex h-11 items-center justify-center rounded-full border border-white/15 text-sm font-medium text-white"
           >
             Sign in
           </Link>
@@ -274,16 +276,6 @@ export function Navbar() {
             <ArrowRight size={15} />
           </a>
         </div>
-        <p className="pb-1 pt-3 text-center text-xs text-gray-500 dark:text-gray-400">
-          New here?{' '}
-          <Link
-            href="/register"
-            onClick={() => setOpen(false)}
-            className="font-medium text-indigo-600 dark:text-indigo-400"
-          >
-            Create an account
-          </Link>
-        </p>
       </div>
     </header>
     </>

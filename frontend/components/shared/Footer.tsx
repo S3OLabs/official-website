@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import { ScrollReveal } from './ScrollReveal';
+import { BrandLogo } from './BrandLogo';
+import { BRAND_SLOGAN } from '@/lib/brand';
 
 const linkClass = 'transition-colors duration-300 hover:text-white';
 const headingClass = 'mb-1 text-[11px] font-semibold uppercase tracking-[.22em] text-white/40';
@@ -17,12 +19,13 @@ export function Footer({ brand, footerText }: { brand: string; footerText: strin
           <ScrollReveal className="flex flex-col gap-5 lg:col-span-5">
             <Link
               href="/"
-              className="self-start font-[family-name:var(--font-space)] text-base font-bold tracking-[.16em] text-white"
+              aria-label="S3O Labs home"
+              className="self-start max-w-full rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-400"
             >
-              {brand}
+              <BrandLogo variant="full" className="brand-logo--footer" decorative />
             </Link>
             <p className="max-w-xs leading-relaxed">
-              {footerText || 'Building reliable software solutions for businesses that want to grow.'}
+              {footerText || BRAND_SLOGAN}
             </p>
           </ScrollReveal>
 
@@ -52,10 +55,6 @@ export function Footer({ brand, footerText }: { brand: string; footerText: strin
 
         <div className="mt-16 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-8 text-xs text-slate-500 md:flex-row">
           <span>&copy; {year} {brand}. All rights reserved.</span>
-          <div className="flex gap-6">
-            <Link href="/login" className={linkClass}>Sign in</Link>
-            <Link href="/register" className={linkClass}>Create account</Link>
-          </div>
         </div>
       </div>
 

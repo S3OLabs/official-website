@@ -1,9 +1,7 @@
 import {
   Body,
   Controller,
-  Delete,
   Get,
-  Param,
   Post,
   Put,
   Query,
@@ -13,16 +11,12 @@ import {
   UnauthorizedException,
   ForbiddenException,
   BadRequestException,
-  ConflictException,
-  NotFoundException,
 } from "@nestjs/common";
 import {
   IsEmail,
   IsString,
   MinLength,
   MaxLength,
-  IsOptional,
-  IsIn,
 } from "class-validator";
 import { Request, Response } from "express";
 import { randomBytes, createHash } from "crypto";
@@ -36,11 +30,6 @@ class LoginDto {
   @IsEmail() email!: string;
   @IsString() @MinLength(12) @MaxLength(128) password!: string;
 }
-class RegisterDto {
-  @IsEmail() email!: string;
-  @IsString() @MinLength(12) @MaxLength(128) password!: string;
-  @IsOptional() @IsString() @MaxLength(100) name?: string;
-}
 class ForgotPasswordDto {
   @IsEmail() email!: string;
 }
@@ -52,13 +41,6 @@ class ContactDto {
   @IsString() @MinLength(1) @MaxLength(100) name!: string;
   @IsEmail() email!: string;
   @IsString() @MinLength(1) @MaxLength(5000) message!: string;
-}
-class UpdateStatusDto {
-  @IsIn(["ACTIVE", "SUSPENDED", "PENDING"]) status!: string;
-}
-class UpdateRoleDto {
-  @IsString() role!: string;
-  @IsIn(["add", "remove"]) action!: string;
 }
 @Injectable()
 export class AccessService {
@@ -126,16 +108,18 @@ export class AuthController {
     const key = digest(email);
     const attempts = await this.db.loginAttempt.count({
       where: {
+        success: false,
         createdAt: { gte: new Date(Date.now() - 900000) },
         OR: [{ emailIdentifierHash: key }, { ipAddress: req.ip || "unknown" }],
       },
     });
     if (attempts >= 10)
       throw new UnauthorizedException("Please try again later");
-    const user = await this.db.user.findUnique({ where: { email } });
+    const user = await this.db.user.findUnique({ where: { email }, include: { roles: { include: { role: true } } } });
     const valid =
       user &&
       user.accountStatus === "ACTIVE" &&
+      user.roles.some(r => r.role.name === "SUPER_ADMIN") &&
       (await argon2.verify(user.passwordHash, body.password));
     await this.db.loginAttempt.create({
       data: { emailIdentifierHash: key, ipAddress: req.ip, success: !!valid },
@@ -189,33 +173,11 @@ export class AuthController {
     res.clearCookie("s3olabs_session", { path: "/" });
     return { ok: true };
   }
-  @Post("register")
-  async register(@Body() body: RegisterDto, @Req() req: Request) {
-    const email = body.email.trim().toLowerCase();
-    const existing = await this.db.user.findUnique({ where: { email } });
-    if (existing) throw new ConflictException("An account with this email already exists");
-    const passwordHash = await argon2.hash(body.password, { type: argon2.argon2id });
-    const user = await this.db.user.create({
-      data: { email, passwordHash, accountStatus: "ACTIVE" },
-    });
-    const token = randomBytes(32).toString("hex");
-    await this.db.emailVerificationToken.create({
-      data: {
-        userId: user.id,
-        tokenHash: digest(token),
-        expiresAt: new Date(Date.now() + 86400000),
-      },
-    });
-    await this.db.activityLog.create({
-      data: { actorId: user.id, action: "REGISTER", result: "SUCCESS", ipAddress: req.ip },
-    });
-    return { ok: true };
-  }
   @Post("forgot-password")
   async forgotPassword(@Body() body: ForgotPasswordDto, @Req() req: Request) {
     const email = body.email.trim().toLowerCase();
-    const user = await this.db.user.findUnique({ where: { email } });
-    if (user) {
+    const user = await this.db.user.findUnique({ where: { email }, include: { roles: { include: { role: true } } } });
+    if (user?.accountStatus === "ACTIVE" && user.roles.some(r => r.role.name === "SUPER_ADMIN")) {
       const token = randomBytes(32).toString("hex");
       await this.db.passwordResetToken.create({
         data: {
@@ -233,13 +195,24 @@ export class AuthController {
   @Post("reset-password")
   async resetPassword(@Body() body: ResetPasswordDto) {
     const tokenHash = digest(body.token);
-    const record = await this.db.passwordResetToken.findUnique({ where: { tokenHash } });
-    if (!record || record.usedAt || record.expiresAt <= new Date())
+    const record = await this.db.passwordResetToken.findUnique({ where: { tokenHash }, include: { user: { include: { roles: { include: { role: true } } } } } });
+    if (!record || record.usedAt || record.expiresAt <= new Date() || record.user.accountStatus !== "ACTIVE" || !record.user.roles.some(r => r.role.name === "SUPER_ADMIN"))
       throw new BadRequestException("This reset link has expired or is invalid");
     const passwordHash = await argon2.hash(body.password, { type: argon2.argon2id });
     await this.db.$transaction(async (tx) => {
-      await tx.user.update({ where: { id: record.userId }, data: { passwordHash } });
-      await tx.passwordResetToken.update({ where: { id: record.id }, data: { usedAt: new Date() } });
+      const now = new Date();
+      const consumed = await tx.passwordResetToken.updateMany({
+        where: { id: record.id, usedAt: null, expiresAt: { gt: now } },
+        data: { usedAt: now },
+      });
+      if (consumed.count !== 1) throw new BadRequestException("This reset link has expired or is invalid");
+      const changed = await tx.user.updateMany({
+        where: { id: record.userId, email: record.user.email, passwordHash: record.user.passwordHash, accountStatus: "ACTIVE", roles: { some: { role: { name: "SUPER_ADMIN" } } } },
+        data: { passwordHash },
+      });
+      if (changed.count !== 1) throw new BadRequestException("This reset link has expired or is invalid");
+      await tx.passwordResetToken.updateMany({ where: { userId: record.userId, usedAt: null }, data: { usedAt: now } });
+      await tx.session.updateMany({ where: { userId: record.userId, status: "ACTIVE" }, data: { status: "REVOKED", revokedAt: now, revokeReason: "PASSWORD_RESET" } });
       await tx.activityLog.create({
         data: { actorId: record.userId, action: "PASSWORD_RESET", result: "SUCCESS" },
       });
@@ -376,107 +349,11 @@ export class ContentController {
 }
 
 @Controller("admin")
-export class UserController {
+export class ContactsController {
   constructor(
     private db: PrismaService,
     private access: AccessService,
   ) {}
-  @Get("users") async list(@Req() req: Request, @Query("page") page = "1") {
-    await this.access.admin(req);
-    const p = Math.max(1, parseInt(page) || 1);
-    const [items, total] = await Promise.all([
-      this.db.user.findMany({
-        skip: (p - 1) * 20,
-        take: 20,
-        orderBy: { createdAt: "desc" },
-        select: {
-          id: true,
-          email: true,
-          accountStatus: true,
-          emailVerified: true,
-          createdAt: true,
-          lastLoginAt: true,
-          roles: { include: { role: true } },
-        },
-      }),
-      this.db.user.count(),
-    ]);
-    return {
-      items: items.map((u) => ({
-        ...u,
-        roles: u.roles.map((r) => r.role.name),
-      })),
-      total,
-      page: p,
-      pageSize: 20,
-    };
-  }
-  @Put("users/:id/status") async updateStatus(
-    @Param("id") id: string,
-    @Body() body: UpdateStatusDto,
-    @Req() req: Request,
-  ) {
-    const s = await this.access.admin(req, true);
-    const user = await this.db.user.findUnique({ where: { id } });
-    if (!user) throw new NotFoundException("User not found");
-    await this.db.user.update({ where: { id }, data: { accountStatus: body.status as any } });
-    await this.db.activityLog.create({
-      data: { actorId: s.user.id, action: "USER_STATUS_CHANGED", resource: id, result: "SUCCESS", metadata: { status: body.status } },
-    });
-    return { ok: true };
-  }
-  @Put("users/:id/role") async updateRole(
-    @Param("id") id: string,
-    @Body() body: UpdateRoleDto,
-    @Req() req: Request,
-  ) {
-    const s = await this.access.admin(req, true);
-    const user = await this.db.user.findUnique({ where: { id } });
-    if (!user) throw new NotFoundException("User not found");
-    const role = await this.db.role.upsert({
-      where: { name: body.role },
-      create: { name: body.role },
-      update: {},
-    });
-    if (body.action === "add") {
-      await this.db.userRole.upsert({
-        where: { userId_roleId: { userId: id, roleId: role.id } },
-        create: { userId: id, roleId: role.id },
-        update: {},
-      });
-    } else {
-      await this.db.userRole.deleteMany({ where: { userId: id, roleId: role.id } });
-    }
-    await this.db.activityLog.create({
-      data: { actorId: s.user.id, action: "USER_ROLE_CHANGED", resource: id, result: "SUCCESS", metadata: { role: body.role, action: body.action } },
-    });
-    return { ok: true };
-  }
-  @Delete("users/:id") async deleteUser(
-    @Param("id") id: string,
-    @Req() req: Request,
-  ) {
-    const s = await this.access.admin(req, true);
-    const user = await this.db.user.findUnique({ where: { id } });
-    if (!user) throw new NotFoundException("User not found");
-    if (user.id === s.user.id) throw new BadRequestException("Cannot delete your own account");
-    await this.db.$transaction(async (tx) => {
-      await tx.userRole.deleteMany({ where: { userId: id } });
-      await tx.session.deleteMany({ where: { userId: id } });
-      await tx.loginAttempt.deleteMany({ where: { emailIdentifierHash: digest(user.email) } });
-      await tx.passwordResetToken.deleteMany({ where: { userId: id } });
-      await tx.emailVerificationToken.deleteMany({ where: { userId: id } });
-      await tx.mfaCredential.deleteMany({ where: { userId: id } });
-      await tx.recoveryCode.deleteMany({ where: { userId: id } });
-      await tx.securityEvent.deleteMany({ where: { userId: id } });
-      await tx.activityLog.deleteMany({ where: { actorId: id } });
-      await tx.user.delete({ where: { id } });
-    });
-    await this.db.activityLog.create({
-      data: { actorId: s.user.id, action: "USER_DELETED", resource: id, result: "SUCCESS" },
-    });
-    return { ok: true };
-  }
   @Get("contacts") async contacts(@Req() req: Request, @Query("page") page = "1") {
     await this.access.admin(req);
     const p = Math.max(1, parseInt(page) || 1);

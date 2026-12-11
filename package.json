@@ -12,6 +12,8 @@
     "db:migrate": "npm run --workspace backend prisma:migrate",
     "db:deploy": "npm run --workspace backend prisma:deploy",
     "db:setup": "npm run --workspace backend prisma:seed",
+    "brand:prepare": "node frontend/scripts/prepare-brand-assets.cjs",
+    "test:profile": "node backend/prisma/verify-profile.cjs",
     "test": "npm run --workspace backend test"
   },
   "devDependencies": {

@@ -19,6 +19,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useUi } from "@/contexts/UiProvider";
+import LoginVisual from '@/components/auth/LoginVisual';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -79,8 +80,9 @@ export default function LoginPage() {
       if (!me.ok)
         throw Error("Could not load your account. Please sign in again.");
       const user = await me.json();
+      if (!user.roles?.includes("SUPER_ADMIN")) throw Error("Superadmin access is required.");
       notify("Signed in successfully.", "success");
-      router.replace(user.roles?.includes("SUPER_ADMIN") ? "/admin" : "/");
+      router.replace("/admin");
       router.refresh();
     } catch (caught) {
       const message =
@@ -97,11 +99,9 @@ export default function LoginPage() {
     <div className="login-workspace">
       <section className="login-panel" aria-labelledby="login-heading">
         <div className="login-form-content">
-          <div className="login-lock-icon" aria-hidden="true">
-            <LockKeyhole size={23} />
-          </div>
-          <h1 id="login-heading">Welcome back.</h1>
-          <p className="login-intro">Sign in to manage your S3O Labs website.</p>
+          <span className="login-eyebrow">YOUR S3O LABS WORKSPACE</span>
+          <h1 id="login-heading">Hello again.</h1>
+          <p className="login-intro">Good to see you. Let's build what's next.</p>
 
           <form
             className="login-form"
@@ -218,6 +218,10 @@ export default function LoginPage() {
               />
             </div>
 
+            <div className="login-recovery">
+              <a href="/forgot-password">Forgot your password?</a>
+            </div>
+
             <Button
               type="submit"
               variant="contained"
@@ -243,18 +247,13 @@ export default function LoginPage() {
             </Button>
           </form>
 
-          <div className="login-links">
-            <a href="/forgot-password">Forgot your password?</a>
-            <span className="login-links-sep">&middot;</span>
-            <a href="/register">Create an account</a>
-          </div>
-
           <div className="login-access-note">
             <ShieldCheck size={16} aria-hidden="true" />
-            <span>Access is managed by your website administrator.</span>
+            <span>Superadmin access only.</span>
           </div>
         </div>
       </section>
+      <LoginVisual />
     </div>
   );
 }

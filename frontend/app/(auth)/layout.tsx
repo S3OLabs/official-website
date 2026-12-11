@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
+import { BrandLogo } from '@/components/shared/BrandLogo';
 import "./auth.css";
 
 export const metadata: Metadata = {
@@ -16,8 +17,7 @@ export default function AuthLayout({
     <main className="auth-shell auth-workspace">
       <header className="auth-layout-header">
         <Link className="auth-brand" href="/" aria-label="S3O Labs home">
-          <span className="auth-brand-mark" aria-hidden="true">S3O</span>
-          S3O Labs
+          <BrandLogo variant="full" decorative priority />
         </Link>
         <Link href="/" className="auth-back-link">
           <ArrowLeft size={16} aria-hidden="true" /> Back to website

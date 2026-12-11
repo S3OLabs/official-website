@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import type { CollectionRecord } from "@/services/cmsApi";
 import { publicContent } from "@/lib/publicContent";
 import type { SiteContent } from "@/types/content";
+import { BrandLogo } from './BrandLogo';
+import { BRAND_SLOGAN } from '@/lib/brand';
 
 export default async function PortfolioDetail({
   module,
@@ -25,14 +27,16 @@ export default async function PortfolioDetail({
   const site = await publicContent<SiteContent>("home");
   return (
     <main className="min-h-screen bg-white dark:bg-gray-900">
-      <nav className="h-[90px] px-[6vw] flex items-center justify-between max-w-[1200px] mx-auto">
-        <Link className="font-[family-name:var(--font-space)] font-bold tracking-[.18em] text-sm text-gray-900 dark:text-white" href="/">
-          {site?.brand || "S3O Labs"}
-        </Link>
-        <Link href={"/" + module} className="text-sm text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors">
-          ← All {module === "blog" ? "articles" : "projects"}
-        </Link>
-      </nav>
+      <header className="site-navigation">
+        <nav className="min-h-[90px] gap-4 px-[6vw] flex flex-wrap items-center justify-between max-w-[1200px] mx-auto py-4">
+          <Link className="inline-flex shrink-0 rounded-xl" href="/" aria-label="S3O Labs home">
+            <BrandLogo variant="wordmark" decorative priority />
+          </Link>
+          <Link href={"/" + module} className="text-sm text-gray-300 hover:text-white transition-colors">
+            ← All {module === "blog" ? "articles" : "projects"}
+          </Link>
+        </nav>
+      </header>
       <article className="max-w-[800px] py-16 px-8 pb-24 mx-auto max-md:py-12 max-md:px-[6vw] max-md:pb-16">
         <span className="text-[#4f46e5] text-xs tracking-widest uppercase font-medium">
           {item.category || (module === "blog" ? "INSIGHTS" : "SELECTED WORK")}
@@ -79,11 +83,11 @@ export default async function PortfolioDetail({
           </a>
         )}
       </article>
-      <footer className="py-8 px-[6vw] flex justify-between border-t border-gray-100 dark:border-gray-700 text-gray-400 text-xs max-w-[1200px] mx-auto">
-        <Link className="font-[family-name:var(--font-space)] font-bold tracking-[.18em] text-sm text-gray-900 dark:text-white" href="/">
-          {site?.brand || "S3O Labs"}
+      <footer className="py-8 px-[6vw] flex flex-wrap items-center justify-between gap-6 border-t border-gray-100 dark:border-gray-700 text-gray-400 text-xs max-w-[1200px] mx-auto">
+        <Link className="inline-flex max-w-full rounded-xl" href="/" aria-label="S3O Labs home">
+          <BrandLogo variant="full" className="brand-logo--compact" decorative />
         </Link>
-        <span>{site?.footer}</span>
+        <span>{site?.footer || BRAND_SLOGAN}</span>
       </footer>
     </main>
   );
