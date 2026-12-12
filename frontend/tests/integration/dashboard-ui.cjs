@@ -10,7 +10,7 @@ async function main(){
  const context=await browser.newContext({viewport:{width:1440,height:1000}});
  const page=await context.newPage();const errors=[];page.on('pageerror',error=>errors.push(error.message));
  const credentials=fs.readFileSync(path.join(__dirname,'../../../admin-credentials.local.txt'),'utf8');
- const base='http://localhost:3000';const name='UI check '+Date.now();let csrf,projectId,assetId;
+ const base='http://localhost:4001';const name='UI check '+Date.now();let csrf,projectId,assetId;
  const api=(url,method='get',data)=>context.request[method](base+'/api/v1/'+url,{headers:{Origin:base,'x-csrf-token':csrf||''},...(data?{data}:{})});
  try{
   await page.goto(base+'/login');

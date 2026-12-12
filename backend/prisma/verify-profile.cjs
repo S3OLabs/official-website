@@ -4,7 +4,7 @@ const { randomUUID, randomBytes, createHash } = require('node:crypto');
 const { PrismaClient } = require('@prisma/client');
 const argon2 = require('argon2');
 const db = new PrismaClient();
-const base = 'http://localhost:3000/api/v1';
+const base = 'http://localhost:4001/api/v1';
 const digest = value => createHash('sha256').update(value).digest('hex');
 const prefix = 'profile-qa-' + randomUUID();
 const emails = [prefix + '@example.test', prefix + '-updated@example.test', prefix + '-member@example.test'];
@@ -15,7 +15,7 @@ const identifiers = emails.map(digest);
 
 async function login(email, secret = password) {
   return fetch(base + '/auth/login', {
-    method: 'POST', headers: { Origin: 'http://localhost:3000', 'Content-Type': 'application/json' },
+    method: 'POST', headers: { Origin: 'http://localhost:4001', 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password: secret }),
   });
 }
@@ -24,7 +24,7 @@ async function session(email, secret = password) {
   assert.equal(response.status, 201, 'Fixture sign-in');
   const cookie = response.headers.get('set-cookie').split(';')[0];
   const me = await (await fetch(base + '/auth/me', { headers: { cookie } })).json();
-  return { cookie, headers: { cookie, Origin: 'http://localhost:3000', 'Content-Type': 'application/json', 'x-csrf-token': me.csrfToken } };
+  return { cookie, headers: { cookie, Origin: 'http://localhost:4001', 'Content-Type': 'application/json', 'x-csrf-token': me.csrfToken } };
 }
 const put = (path, data, headers) => fetch(base + path, { method: 'PUT', headers, body: JSON.stringify(data) });
 
@@ -36,8 +36,8 @@ async function main() {
     ids.push(admin.id); identifiers.push(digest('profile:' + admin.id));
     const member = await db.user.create({ data: { email: emails[2], passwordHash: await argon2.hash(password), accountStatus: 'ACTIVE' } });
     ids.push(member.id);
-    assert.equal((await fetch('http://localhost:3000/register')).status, 404, 'Removed registration page');
-    assert.equal((await fetch(base + '/auth/register', { method: 'POST', headers: { Origin: 'http://localhost:3000', 'Content-Type': 'application/json' }, body: JSON.stringify({ email: emails[2], password }) })).status, 404, 'Removed registration API');
+    assert.equal((await fetch('http://localhost:4001/register')).status, 404, 'Removed registration page');
+    assert.equal((await fetch(base + '/auth/register', { method: 'POST', headers: { Origin: 'http://localhost:4001', 'Content-Type': 'application/json' }, body: JSON.stringify({ email: emails[2], password }) })).status, 404, 'Removed registration API');
     assert.equal((await login(emails[2])).status, 401, 'Non-admin sign-in denied');
     assert.equal((await fetch(base + '/admin/profile')).status, 401, 'Profile requires sign-in');
     const raw = randomBytes(32).toString('hex');
@@ -49,7 +49,7 @@ async function main() {
     const profile = await (await fetch(base + '/admin/profile', { headers: first.headers })).json();
     assert.deepEqual(Object.keys(profile).sort(), ['createdAt', 'email', 'updatedAt']);
     assert.equal((await fetch(base + '/admin/users', { headers: first.headers })).status, 404, 'Removed users API');
-    assert.equal((await fetch('http://localhost:3000/admin/users', { headers: { cookie: first.cookie } })).status, 404, 'Removed users page');
+    assert.equal((await fetch('http://localhost:4001/admin/users', { headers: { cookie: first.cookie } })).status, 404, 'Removed users page');
     const noCsrf = { ...first.headers }; delete noCsrf['x-csrf-token'];
     const emailChange = { email: emails[1], currentPassword: password };
     assert.equal((await put('/admin/profile/email', emailChange, noCsrf)).status, 403, 'Email requires CSRF');

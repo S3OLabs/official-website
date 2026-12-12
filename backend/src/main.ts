@@ -11,7 +11,7 @@ async function bootstrap() {
   app.setGlobalPrefix('api/v1');
   app.use(helmet());
   app.use(cookieParser());
-  const origins = (process.env.FRONTEND_ORIGIN || 'http://localhost:3000')
+  const origins = (process.env.FRONTEND_ORIGIN || 'http://localhost:4001')
     .split(',')
     .map(origin => origin.trim())
     .filter(Boolean);

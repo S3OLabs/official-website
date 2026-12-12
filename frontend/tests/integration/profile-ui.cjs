@@ -36,10 +36,10 @@ async function main() {
     const page = await context.newPage(); const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     fs.mkdirSync(output, { recursive: true });
-    await page.goto('http://localhost:3000/', { waitUntil: 'networkidle' });
+    await page.goto('http://localhost:4001/', { waitUntil: 'networkidle' });
     assert.equal(await page.locator('footer a[href="/login"]').count(), 0, 'No footer sign-in link');
     assert.equal(await page.locator('a[href="/register"]').count(), 0, 'No registration links');
-    await page.goto('http://localhost:3000/login');
+    await page.goto('http://localhost:4001/login');
     assert.equal(await page.locator('a[href="/register"]').count(), 0);
     await signIn(page, email, password);
     assert.equal(await page.getByRole('link', { name: 'Users', exact: true }).count(), 0, 'Users replaced');

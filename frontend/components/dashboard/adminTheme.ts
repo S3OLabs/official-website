@@ -19,14 +19,14 @@ export const adminTheme = createTheme({
     button: { textTransform: 'none', fontWeight: 600, fontSize: '12px' },
     h6: { fontWeight: 600, letterSpacing: '-0.025em' },
   },
-  shape: { borderRadius: 10 },
+  shape: { borderRadius: 14 },
   components: {
     MuiTextField: { defaultProps: { size: 'small' } },
     MuiButton: {
       defaultProps: { disableElevation: true },
       styleOverrides: {
         root: {
-          minHeight: 38, paddingInline: 15, borderRadius: 9,
+          minHeight: 38, paddingInline: 15, borderRadius: 12,
           variants: [
             { props: { variant: 'contained', color: 'primary' }, style: {
               background: 'linear-gradient(125deg, #6050e0, #4030d0)',
@@ -40,26 +40,26 @@ export const adminTheme = createTheme({
         },
       },
     },
-    MuiIconButton: { styleOverrides: { root: { borderRadius: 9, color: '#aab4d0', '&:hover': { background: '#202945' } } } },
+    MuiIconButton: { styleOverrides: { root: { borderRadius: 12, color: '#aab4d0', '&:hover': { background: '#202945' } } } },
     MuiOutlinedInput: {
       styleOverrides: {
-        root: { backgroundColor: '#0c132b', borderRadius: 9, fontSize: 13, '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: '#596080' }, '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: '#8070ee' } },
+        root: { backgroundColor: '#0c132b', borderRadius: 12, fontSize: 13, '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: '#596080' }, '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: '#8070ee' } },
         notchedOutline: { borderColor: '#2b3655' },
         input: { paddingBlock: 12 },
       },
     },
     MuiInputLabel: { styleOverrides: { root: { color: '#9ca8c5', fontSize: 13, '&.Mui-focused': { color: '#beb6ff' } } } },
     MuiFormHelperText: { styleOverrides: { root: { marginInline: 0, fontSize: 11 } } },
-    MuiChip: { styleOverrides: { root: { borderRadius: 7, fontSize: 10, fontWeight: 500, variants: [{ props: { variant: 'outlined', color: 'primary' }, style: { color: '#beb6ff', borderColor: '#4b427f' } }] }, outlined: { borderColor: '#3a4361' } } },
-    MuiDialog: { styleOverrides: { paper: { backgroundImage: 'none', border: '1px solid #303857', borderRadius: 18, boxShadow: '0 30px 90px rgba(0, 0, 0, 0.5)' } } },
+    MuiChip: { styleOverrides: { root: { borderRadius: 999, fontSize: 10, fontWeight: 500, variants: [{ props: { variant: 'outlined', color: 'primary' }, style: { color: '#beb6ff', borderColor: '#4b427f' } }] }, outlined: { borderColor: '#3a4361' } } },
+    MuiDialog: { styleOverrides: { paper: { backgroundImage: 'none', border: '1px solid #303857', borderRadius: 24, boxShadow: 'inset 0 1px 0 rgba(211, 202, 255, 0.06), 0 30px 90px rgba(0, 0, 0, 0.5)' } } },
     MuiDialogTitle: { styleOverrides: { root: { padding: '23px 25px 18px', fontSize: 20 } } },
     MuiDialogContent: { styleOverrides: { root: { padding: '16px 25px 24px' } } },
     MuiDialogActions: { styleOverrides: { root: { padding: '17px 25px', backgroundColor: '#0c132b', borderTop: '1px solid #26304e', gap: 6 } } },
-    MuiMenu: { styleOverrides: { paper: { backgroundImage: 'none', border: '1px solid #303857', boxShadow: '0 18px 50px rgba(0, 0, 0, 0.4)' } } },
-    MuiAccordion: { styleOverrides: { root: { backgroundColor: '#0d152e', backgroundImage: 'none', border: '1px solid #283353', borderRadius: 10, '&::before': { display: 'none' }, '&:first-of-type, &:last-of-type': { borderRadius: 10 } } } },
+    MuiMenu: { styleOverrides: { paper: { backgroundImage: 'none', border: '1px solid #303857', borderRadius: 16, boxShadow: '0 18px 50px rgba(0, 0, 0, 0.4)' } } },
+    MuiAccordion: { styleOverrides: { root: { backgroundColor: '#0d152e', backgroundImage: 'none', border: '1px solid rgba(137, 122, 222, 0.17)', borderRadius: 16, boxShadow: 'inset 0 1px 0 rgba(211, 202, 255, 0.04)', '&::before': { display: 'none' }, '&:first-of-type, &:last-of-type': { borderRadius: 16 } } } },
     MuiAccordionSummary: { styleOverrides: { root: { minHeight: 54 }, content: { gap: 10, alignItems: 'center' } } },
-    MuiAlert: { styleOverrides: { root: { borderRadius: 10 } } },
+    MuiAlert: { styleOverrides: { root: { borderRadius: 14 } } },
     MuiTooltip: { styleOverrides: { tooltip: { background: '#303956', fontSize: 11 } } },
-    MuiSlider: { styleOverrides: { markLabel: { color: '#a0aac6', fontSize: 11 } } },
+    MuiSlider: { styleOverrides: { root: { width: 'calc(100% - 16px)', marginInline: 8 }, markLabel: { color: '#a0aac6', fontSize: 11 } } },
   },
 });

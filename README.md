@@ -30,7 +30,7 @@ Technology cards use the same continuous right-to-left row, with all CMS cards i
 
 All admin screens share the S3O Labs navy and violet theme, including dialogs and content editors. The header and footer stay in place while the main content scrolls independently. Sidebar navigation remains scrollable with its scrollbar hidden. The dashboard's content chart uses the existing homepage section/card counts.
 
-Open http://localhost:3000/admin and sign in using the existing local administrator account. Initial local credentials are stored in the ignored `admin-credentials.local.txt` file. After changing credentials in Profile, use the new values; the initial credentials file is not automatically rewritten.
+Open http://localhost:4001/admin and sign in using the existing local administrator account. Initial local credentials are stored in the ignored `admin-credentials.local.txt` file. After changing credentials in Profile, use the new values; the initial credentials file is not automatically rewritten.
 
 Public registration is disabled, and only active superadmin accounts can sign in. Open **Profile** in the sidebar or select your account in the top bar to change your sign-in email or password. Both actions require your current password. Email changes sign out other sessions; password changes sign out all sessions and invalidate existing recovery tokens. Setup preserves the existing superadmin even after their email changes.
 
@@ -95,7 +95,7 @@ docker compose run --rm --no-deps backend npx prisma migrate deploy
 
 Do not run the baseline command on a fresh database.
 
-Frontend: http://localhost:3000  
+Frontend: http://localhost:4001  
 API: http://localhost:4000/api/v1  
 Swagger: http://localhost:4000/docs
 

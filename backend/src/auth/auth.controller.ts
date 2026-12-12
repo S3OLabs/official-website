@@ -47,7 +47,7 @@ export class AccessService {
   constructor(private db: PrismaService) {}
   origin(req: Request) {
     const allowed = (
-      process.env.FRONTEND_ORIGIN || "http://localhost:3000"
+      process.env.FRONTEND_ORIGIN || "http://localhost:4001"
     ).split(",").map(origin => origin.trim()).filter(Boolean);
     if (!req.headers.origin || !allowed.includes(req.headers.origin))
       throw new ForbiddenException("Unexpected origin");

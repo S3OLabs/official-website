@@ -6,7 +6,7 @@ const { chromium } = require(
   process.env.PLAYWRIGHT_CORE_PATH ||
     path.join(os.tmpdir(), "s3olabs-browser-qa/node_modules/playwright-core"),
 );
-const base = process.env.HERO_TEST_URL || "http://localhost:3000";
+const base = process.env.HERO_TEST_URL || "http://localhost:4001";
 async function main() {
   const browser = await chromium.launch({
     channel: "msedge",
