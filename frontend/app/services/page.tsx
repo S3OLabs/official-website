@@ -17,13 +17,18 @@ type ServiceRecord = {
   title: string;
   shortDescription: string;
   status: string;
+  image: string;
+  category: string;
 };
 
-export default async function ServicesPage() {
+export default async function ServicesPage({searchParams}: {searchParams: Promise<{page?: string}>}) {
+  const query = await searchParams;
+  const page = /^\d{1,8}$/.test(query.page || "") ? query.page : "1";
   const [data, site] = await Promise.all([
-    publicContent<PageResult<ServiceRecord>>("services"),
+    publicContent<PageResult<ServiceRecord>>("services?page=" + page),
     publicContent<SiteContent>("home"),
   ]);
+  const intro = site.sections.find(section => (section.module || section.id) === "services" && section.visible);
   return (
     <main className="min-h-screen bg-white dark:bg-gray-900">
       <header className="site-navigation">
@@ -38,8 +43,8 @@ export default async function ServicesPage() {
       </header>
       <section className="py-20 px-[8vw] pb-14 max-md:py-12 max-md:px-[6vw] max-w-[1200px] mx-auto">
         <span className="text-[#4f46e5] text-xs tracking-widest uppercase font-medium">What we do</span>
-        <h1 className="font-[var(--font-space)] text-[clamp(36px,5vw,56px)] font-semibold leading-tight tracking-tight mt-4 mb-4 text-gray-900 dark:text-white">Our services.</h1>
-        <p className="text-gray-500 dark:text-gray-400 leading-relaxed max-w-[530px] text-lg">End-to-end software services designed around your business needs.</p>
+        <h1 className="font-[var(--font-space)] text-[clamp(36px,5vw,56px)] font-semibold leading-tight tracking-tight mt-4 mb-4 text-gray-900 dark:text-white">{intro?.title || "Services"}</h1>
+        <p className="text-gray-500 dark:text-gray-400 leading-relaxed max-w-[530px] text-lg">{intro?.description}</p>
       </section>
       <section className="px-[8vw] pb-24 max-md:px-[6vw] max-w-[1200px] mx-auto">
         {data.items.length ? (
@@ -47,6 +52,8 @@ export default async function ServicesPage() {
             {data.items.map((service) => (
               <Link href={`/services/${service.slug}`} key={service.id} className="no-underline text-inherit">
                 <article className="min-h-[200px] border border-gray-200 dark:border-gray-700 p-7 rounded-2xl hover:border-[#4f46e5] hover:shadow-lg transition-all bg-white dark:bg-gray-800">
+                  {service.image && <img src={service.image} alt="" className="mb-5 h-44 w-full rounded-xl object-cover"/>}
+                  {service.category && <span className="text-xs text-indigo-600 dark:text-indigo-400">{service.category}</span>}
                   <h3 className="font-[var(--font-space)] text-xl font-semibold mt-3 text-gray-900 dark:text-white">{service.title}</h3>
                   <p className="text-gray-500 dark:text-gray-400 leading-relaxed mt-2">{service.shortDescription}</p>
                 </article>
@@ -59,8 +66,9 @@ export default async function ServicesPage() {
             <p className="text-gray-500 dark:text-gray-400 text-sm mt-2">Check back soon for our full service offering.</p>
           </div>
         )}
+        {data.total > data.pageSize && <nav aria-label="Services pagination" className="mt-10 flex items-center justify-center gap-6 text-sm"><span>Page {data.page} of {Math.ceil(data.total/data.pageSize)}</span>{data.page>1 && <Link href={'/services?page='+(data.page-1)}>Previous</Link>}{data.page<data.total/data.pageSize && <Link href={'/services?page='+(data.page+1)}>Next</Link>}</nav>}
       </section>
-      <Footer brand={site?.brand || "S3O Labs"} footerText={site?.footer || ""} />
+      <Footer site={site}/>
     </main>
   );
 }

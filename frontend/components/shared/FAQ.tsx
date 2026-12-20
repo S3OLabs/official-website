@@ -6,15 +6,6 @@ import { RevealText } from './ScrollFx';
 import { eyebrowClass, headingClass, leadClass } from './SectionHeader';
 import type { Section } from '@/types/content';
 
-const DEFAULT_FAQS = [
-  { q: 'What industries do you work with?', a: 'We serve clients across healthcare, fintech, e-commerce, logistics, education, and SaaS. Our team adapts quickly to domain-specific requirements and compliance standards, so we can deliver solutions that meet the unique challenges of your industry.' },
-  { q: 'How long does a typical project take?', a: 'Timelines vary based on scope and complexity. A focused MVP typically takes 8–12 weeks, while a full enterprise platform may span 4–6 months. We provide a detailed roadmap during our discovery phase so you have clear milestones from day one.' },
-  { q: 'Do you offer ongoing support and maintenance?', a: 'Absolutely. We offer flexible support packages including 24/7 monitoring, bug fixes, performance optimization, security patches, and feature enhancements. Our goal is to keep your software running smoothly long after launch.' },
-  { q: 'What is your development process?', a: 'We follow an agile methodology with two-week sprints. Each sprint includes planning, development, testing, and a demo. You get full visibility into progress through daily standups, shared project boards, and biweekly stakeholder reviews.' },
-  { q: 'Can you work with our existing team?', a: 'Yes. We frequently embed our engineers alongside client teams. Whether you need to augment your staff for a specific initiative or want a dedicated team that collaborates closely with your in-house developers, we adapt to your workflow.' },
-  { q: 'How do you handle project communication?', a: 'We use Slack or Microsoft Teams for daily communication, along with weekly status reports and sprint reviews. Every project has a dedicated project manager who serves as your single point of contact, ensuring nothing falls through the cracks.' },
-];
-
 interface FaqItem { q: string; a: string }
 
 function AccordionItem({ faq, index, isOpen, toggle }: { faq: FaqItem; index: number; isOpen: boolean; toggle: () => void }) {
@@ -74,11 +65,8 @@ function AccordionItem({ faq, index, isOpen, toggle }: { faq: FaqItem; index: nu
 export function FAQ({ section }: { section?: Section }) {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
 
-  if (section?.visible === false) return null;
-
-  const faqs: FaqItem[] = section?.cards?.length
-    ? section.cards.map((card) => ({ q: card.title, a: card.description }))
-    : DEFAULT_FAQS;
+  if (!section?.visible || !section.cards.length) return null;
+  const faqs: FaqItem[] = section.cards.map(card => ({q:card.title,a:card.description}));
 
   return (
     <section
@@ -92,19 +80,19 @@ export function FAQ({ section }: { section?: Section }) {
               <p className={eyebrowClass}>FAQ</p>
             </ScrollReveal>
             <h2 className={`${headingClass} mt-5 text-balance`}>
-              <RevealText text={section?.title || 'Frequently Asked Questions'} />
+              <RevealText text={section.title} />
             </h2>
             <ScrollReveal delay={150}>
               <p className={`${leadClass} mt-5`}>
-                {section?.description || 'Everything you need to know about working with us'}
+                {section.description}
               </p>
-              <a
-                href="#contact"
+              {section.button && section.href && <a
+                href={section.href}
                 className="group mt-8 inline-flex items-center gap-2 text-sm font-semibold text-indigo-600 dark:text-indigo-400"
               >
-                Ask us directly
+                {section.button}
                 <ArrowRight size={15} className="transition-transform duration-300 group-hover:translate-x-1" />
-              </a>
+              </a>}
             </ScrollReveal>
           </div>
         </div>

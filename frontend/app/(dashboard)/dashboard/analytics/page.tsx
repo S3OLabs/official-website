@@ -1,1 +1,2 @@
-export { default } from '../../analytics/page';
+import { redirect } from 'next/navigation';
+export default function LegacyPage() { redirect('/admin/analytics'); }

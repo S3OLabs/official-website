@@ -6,6 +6,7 @@ import {
   AccordionSummary,
   Button,
   Chip,
+  Dialog, DialogTitle, DialogContent, DialogActions,
   FormControlLabel,
   IconButton,
   MenuItem,
@@ -24,6 +25,8 @@ import type { Card, Section, SiteContent } from "@/types/content";
 import { ImagePicker } from "./MediaLibrary";
 import { useUi } from "@/contexts/UiProvider";
 import TestimonialFields from "./TestimonialFields";
+import { SITE_AREAS, sectionArea, areaDefinition, sectionMatches } from "@/lib/siteSections";
+export { sectionMatches } from "@/lib/siteSections";
 export const blankCard = (): Card => ({
   id: crypto.randomUUID(),
   title: "",
@@ -32,78 +35,24 @@ export const blankCard = (): Card => ({
   button: "",
   href: "",
 });
-export const sectionMatches = (section: Section, module: string) =>
-  module === "content" ||
-  (module === "testimonials"
-    ? section.type === "testimonials"
-    : section.module
-      ? section.module === module
-      : module === "hero"
-        ? section.type === "hero"
-        : module === "about"
-          ? section.id === "about" ||
-            (section.type === "text" &&
-              !["contact", "tech-stack"].includes(section.id))
-          : module === "services"
-            ? section.id === "services"
-            : module === "tech-stack"
-              ? section.id === "tech-stack" || section.id === "techstack"
-              : module === "faq"
-                ? section.id === "faq" || section.type === "faq"
-                : module === "contact"
-                  ? section.id === "contact" || section.type === "cta"
-                  : false);
-function Fields({
-  item,
-  update,
-  csrf,
-  busy,
-}: {
-  item: Card;
-  update: (key: keyof Card, value: string) => void;
-  csrf: string;
-  busy: boolean;
+function Fields({ item, update, csrf, busy, rootSection, cardArea, updateSection }: {
+ item: Card; update: (key: keyof Card, value: string) => void; csrf: string; busy: boolean;
+ rootSection?: Section; cardArea?: string; updateSection?: (key: keyof Section, value: string | boolean | string[]) => void;
 }) {
-  return (
-    <div className="cms-form">
-      <TextField
-        label="Heading"
-        value={item.title}
-        onChange={(e) => update("title", e.target.value)}
-        fullWidth
-        disabled={busy}
-      />
-      <TextField
-        label="Description"
-        value={item.description}
-        onChange={(e) => update("description", e.target.value)}
-        multiline
-        minRows={3}
-        disabled={busy}
-      />
-      <ImagePicker
-        csrf={csrf}
-        value={item.image}
-        onChange={(url) => update("image", url)}
-        disabled={busy}
-      />
-      <div className="cms-two">
-        <TextField
-          label="Button label"
-          value={item.button}
-          onChange={(e) => update("button", e.target.value)}
-          disabled={busy}
-        />
-        <TextField
-          label="Button link"
-          value={item.href}
-          onChange={(e) => update("href", e.target.value)}
-          disabled={busy}
-          helperText="An HTTPS URL, page path or #section."
-        />
-      </div>
-    </div>
-  );
+ const area = rootSection ? sectionArea(rootSection) : cardArea || '';
+ const buttons = !!rootSection && ['hero','cta','about-cta','faq'].includes(area);
+ return <div className="cms-form">
+  {(!rootSection || area !== 'statistics') && <TextField label={rootSection ? 'Heading' : area === 'faq' ? 'Question' : area === 'statistics' ? 'Value' : area === 'tech-stack' ? 'Technology name' : 'Card heading'} value={item.title} onChange={e=>update('title',e.target.value)} fullWidth disabled={busy}/>}
+  {((rootSection && area !== 'statistics') || (!rootSection && area !== 'tech-stack')) && <TextField label={rootSection ? 'Description' : area === 'faq' ? 'Answer' : area === 'statistics' ? 'Label' : 'Card description'} value={item.description} onChange={e=>update('description',e.target.value)} multiline minRows={area === 'statistics' ? 1 : 3} disabled={busy} fullWidth/>}
+  {rootSection && ['hero','about'].includes(area) && <ImagePicker csrf={csrf} value={item.image} onChange={url=>update('image',url)} disabled={busy}/>}
+  {buttons && <div className="cms-two"><TextField label="Button label" value={item.button} onChange={e=>update('button',e.target.value)} disabled={busy}/><TextField label="Button link" value={item.href} onChange={e=>update('href',e.target.value)} disabled={busy} helperText="An HTTPS URL, page path or #section."/></div>}
+  {rootSection && updateSection && ['hero','cta','about-cta'].includes(area) && <div className="cms-two"><TextField label="Secondary button label" value={rootSection.secondaryButton || ''} onChange={e=>updateSection('secondaryButton',e.target.value)} disabled={busy}/><TextField label="Secondary button link" value={rootSection.secondaryHref || ''} onChange={e=>updateSection('secondaryHref',e.target.value)} disabled={busy}/></div>}
+  {rootSection && updateSection && area === 'hero' && <>
+   <div className="cms-toolbar cms-card-heading"><div><h3>Background videos</h3><p>MP4 or WebM URLs. The Hero image is used when the list is empty or autoplay is off.</p></div><Button startIcon={<Plus size={16}/>} disabled={busy || (rootSection.videos?.length || 0) >= 8} onClick={()=>updateSection('videos',[...(rootSection.videos || []),''])}>Add video</Button></div>
+   {(rootSection.videos || []).map((video,index)=><div className="cms-toolbar" key={index}><TextField label={'Video URL '+(index+1)} value={video} onChange={e=>updateSection('videos',rootSection.videos!.map((value,i)=>i===index?e.target.value:value))} fullWidth disabled={busy} helperText="/videos/file.mp4 or an HTTPS video URL"/><IconButton aria-label={'Remove video '+(index+1)} disabled={busy} onClick={()=>updateSection('videos',rootSection.videos!.filter((_,i)=>i!==index))}><Trash2 size={16}/></IconButton></div>)}
+   <FormControlLabel control={<Switch checked={rootSection.autoplay !== false} onChange={e=>updateSection('autoplay',e.target.checked)} disabled={busy}/>} label="Autoplay background videos"/>
+  </>}
+ </div>;
 }
 export default function SiteEditor({
   module,
@@ -125,43 +74,17 @@ export default function SiteEditor({
   const { confirm } = useUi();
   const [selected, setSelected] = useState<string | null>(null);
   const list = content.sections.filter((s) => sectionMatches(s, module));
-  const section =
-    list.find((s) => s.id === selected) ||
-    (list.length === 1 ? list[0] : undefined);
-  function add() {
-    const type =
-      module === "testimonials"
-        ? "testimonials"
-        : module === "hero"
-          ? "hero"
-          : ["services", "tech-stack"].includes(module)
-            ? "cards"
-            : module === "contact"
-              ? "cta"
-              : "text";
-    const item: Section = {
-      ...blankCard(),
-      id:
-        ["services", "tech-stack", "contact", "testimonials"].includes(
-          module,
-        ) && !list.length
-          ? module
-          : crypto.randomUUID(),
-      type,
-      ...(module !== "content" ? { module } : {}),
-      visible: true,
-      cards: [],
-      title:
-        module === "testimonials"
-          ? "Good software. Better partnerships."
-          : module === "tech-stack"
-            ? "Our technology stack"
-            : "New section",
-    };
-    change((c) => c.sections.push(item));
-    setSelected(item.id);
+  const section = list.find((s) => s.id === selected) || list[0];
+  const [adding, setAdding] = useState(false);
+  const [newArea, setNewArea] = useState('');
+  const available = SITE_AREAS.filter(area => !content.sections.some(section => sectionArea(section) === area.id) && sectionMatches({id:area.id,module:area.id,type:area.type} as Section,module));
+  function add() { if (available.length) { setNewArea(available[0].id); setAdding(true); } }
+  function createSection() {
+    const choice = available.find(area => area.id === newArea); if (!choice) return;
+    const item: Section = {...blankCard(),id:choice.id,module:choice.id,type:choice.type,visible:true,cards:[],title:choice.label};
+    change(content=>content.sections.push(item));setSelected(item.id);setAdding(false);
   }
-  function update(key: keyof Section, value: string | boolean) {
+  function update(key: keyof Section, value: string | boolean | string[]) {
     if (!section) return;
     change((c) => {
       const s = c.sections.find((s) => s.id === section.id)!;
@@ -180,18 +103,9 @@ export default function SiteEditor({
       setSelected(null);
     }
   }
-  function move(id: string, offset: number) {
-    change((c) => {
-      const index = c.sections.findIndex((s) => s.id === id);
-      if (index + offset < 0 || index + offset >= c.sections.length) return;
-      [c.sections[index], c.sections[index + offset]] = [
-        c.sections[index + offset],
-        c.sections[index],
-      ];
-    });
-  }
   return (
     <div className="cms-editor">
+      <Dialog open={adding} onClose={()=>setAdding(false)} fullWidth maxWidth="sm"><DialogTitle>Add website section</DialogTitle><DialogContent><TextField select label="Website area" value={newArea} onChange={e=>setNewArea(e.target.value)} fullWidth sx={{mt:1}}>{available.map(area=><MenuItem key={area.id} value={area.id}>{area.label}</MenuItem>)}</TextField></DialogContent><DialogActions><Button onClick={()=>setAdding(false)}>Cancel</Button><Button variant="contained" disabled={busy || !newArea} onClick={createSection}>Add section</Button></DialogActions></Dialog>
       <section className="cms-panel">
         <div className="cms-toolbar">
           <div>
@@ -208,14 +122,14 @@ export default function SiteEditor({
             </h2>
             <p>Edit your content, images and display order.</p>
           </div>
-          <Button
+          {!!available.length && <Button
             variant="outlined"
             startIcon={<Plus size={16} />}
             onClick={add}
-            disabled={busy}
+            disabled={busy || !available.length}
           >
             Add section
-          </Button>
+          </Button>}
         </div>
         {!list.length ? (
           <div className="cms-empty">
@@ -228,7 +142,7 @@ export default function SiteEditor({
               <thead>
                 <tr>
                   <th>Heading</th>
-                  <th>Layout</th>
+                  <th>Website area</th>
                   <th>Status</th>
                   <th>Actions</th>
                 </tr>
@@ -241,9 +155,9 @@ export default function SiteEditor({
                   >
                     <td>
                       <strong>{s.title || "Untitled section"}</strong>
-                      <small>{s.cards.length} cards</small>
+                      {areaDefinition(s)?.cards && <small>{s.cards.length} items</small>}
                     </td>
-                    <td>{s.type}</td>
+                    <td>{areaDefinition(s)?.label || s.module || s.id}</td>
                     <td>
                       <Chip
                         size="small"
@@ -259,22 +173,6 @@ export default function SiteEditor({
                           onClick={() => setSelected(s.id)}
                         >
                           <Pencil size={16} />
-                        </IconButton>
-                        <IconButton
-                          aria-label={"Move up " + s.title}
-                          disabled={busy || content.sections[0].id === s.id}
-                          onClick={() => move(s.id, -1)}
-                        >
-                          <ArrowUp size={16} />
-                        </IconButton>
-                        <IconButton
-                          aria-label={"Move down " + s.title}
-                          disabled={
-                            busy || content.sections.at(-1)?.id === s.id
-                          }
-                          onClick={() => move(s.id, 1)}
-                        >
-                          <ArrowDown size={16} />
                         </IconButton>
                         <IconButton
                           color="error"
@@ -311,40 +209,26 @@ export default function SiteEditor({
               label="Visible"
             />
           </div>
-          {module === "content" && (
-            <TextField
-              select
-              label="Layout"
-              value={section.type}
-              onChange={(e) => update("type", e.target.value)}
-              sx={{ mb: 3, minWidth: 200 }}
-            >
-              {["hero", "text", "cards", "cta", "testimonials", "techstack", "faq"].map((type) => (
-                <MenuItem key={type} value={type}>
-                  {type}
-                </MenuItem>
-              ))}
-            </TextField>
-          )}
           <Fields
             item={section}
+            rootSection={section}
+            updateSection={update}
             csrf={csrf}
             busy={busy}
             update={(k, v) => update(k, v)}
           />
+          {areaDefinition(section)?.cards && <>
           <div className="cms-toolbar cms-card-heading">
             <div>
               <h3>
                 {section.type === "testimonials"
                   ? "Client testimonials"
-                  : "Content cards"}
+                  : sectionArea(section) === "statistics" ? "Company figures" : sectionArea(section) === "faq" ? "Questions and answers" : sectionArea(section) === "tech-stack" ? "Technologies" : sectionArea(section) === "process" ? "Process steps" : "Content items"}
               </h3>
               <p>
                 {section.type === "testimonials"
                   ? "Add quotes, client details and ratings. Reorder them to choose how they appear."
-                  : module === "hero"
-                    ? "Floating cards alongside your hero."
-                    : "Services, highlights and supporting content."}
+                  : sectionArea(section) === "statistics" ? "Use verified company figures before enabling this section." : "Items shown in this website area."}
               </p>
             </div>
             <Button
@@ -356,10 +240,7 @@ export default function SiteEditor({
                     .find((s) => s.id === section.id)!
                     .cards.push({
                       ...blankCard(),
-                      title:
-                        section.type === "testimonials"
-                          ? "New client"
-                          : "New card",
+                      title: "",
                       ...(section.type === "testimonials"
                         ? { role: "", company: "", rating: 0, isSample: true }
                         : {}),
@@ -367,7 +248,7 @@ export default function SiteEditor({
                 )
               }
             >
-              {section.type === "testimonials" ? "Add testimonial" : "Add card"}
+              {section.type === "testimonials" ? "Add testimonial" : sectionArea(section) === "statistics" ? "Add figure" : sectionArea(section) === "faq" ? "Add question" : sectionArea(section) === "tech-stack" ? "Add technology" : sectionArea(section) === "process" ? "Add step" : "Add item"}
             </Button>
           </div>
           {section.cards.map((card, cardIndex) => (
@@ -386,6 +267,7 @@ export default function SiteEditor({
                 <strong>{card.title || "Untitled card"}</strong>
               </AccordionSummary>
               <AccordionDetails>
+                {section.type !== "testimonials" && <div className="cms-toolbar"><span className="cms-subtle">Item {cardIndex+1}</span><div className="cms-actions">{[-1,1].map(direction=><IconButton key={direction} aria-label={direction<0?"Move item up":"Move item down"} disabled={busy || (direction<0?cardIndex===0:cardIndex===section.cards.length-1)} onClick={()=>change(content=>{const cards=content.sections.find(item=>item.id===section.id)!.cards;[cards[cardIndex],cards[cardIndex+direction]]=[cards[cardIndex+direction],cards[cardIndex]];})}>{direction<0?<ArrowUp size={16}/>:<ArrowDown size={16}/>}</IconButton>)}</div></div>}
                 {section.type === "testimonials" && (
                   <div className="cms-toolbar">
                     <Chip
@@ -452,6 +334,7 @@ export default function SiteEditor({
                 ) : (
                   <Fields
                     item={card}
+                    cardArea={sectionArea(section)}
                     csrf={csrf}
                     busy={busy}
                     update={(key, value) =>
@@ -487,14 +370,15 @@ export default function SiteEditor({
                 >
                   {section.type === "testimonials"
                     ? "Delete testimonial"
-                    : "Delete card"}
+                    : "Delete item"}
                 </Button>
               </AccordionDetails>
             </Accordion>
           ))}
           {!section.cards.length && (
-            <p className="cms-subtle">No cards added yet.</p>
+            <p className="cms-subtle">No items yet. This area stays hidden until an item is added.</p>
           )}
+          </>}
         </section>
       )}
       <div className="cms-save-bar">

@@ -10,41 +10,33 @@ The supplied PNG originals are preserved in `frontend/assets/brand`. The icon is
 
 Run `npm.cmd run brand:prepare` after replacing the originals to regenerate the trimmed WebP files in `frontend/public/brand` and the favicon, app icon and Apple touch icon in `frontend/app`. This only trims transparent margins and resizes the supplied artwork.
 
-## Animated hero
+## Managed website content
 
-The default hero uses a lazy-loaded Three.js ribbon sculpture with breathing ribbon shapes, moving studio highlights, two satellite orbits with light trails, and a drifting particle halo. Desktop visitors can drag the sculpture to rotate it; pointer movement adds depth to the floating glass cards. The cards shimmer gently and the sculpture responds to scrolling. A CSS sculpture remains available when WebGL 2 is unavailable.
+Public business content is stored in PostgreSQL and edited through the admin panel. See [content management](docs/content-management.md) for the editor-to-website map, safe database upgrade and integration checks.
 
-The homepage also has staggered section and card reveals, pointer-controlled card tilt and highlights, floating 3D layers in About, a scroll progress line and a sticky header. The motion button pauses the homepage effects and remembers that preference on the device. Reduced-motion settings are respected; continuous effects stop offscreen or when the tab is hidden, and touch devices skip pointer tilt and hero parallax. Content remains visible without JavaScript. All copy, cards and images still use the CMS.
-
-Hero text and cards still come from the CMS. Setting a Hero image replaces the sculpture; clear the image to restore the animation. Additional cards beyond the first three appear below the hero instead of overlapping.
-
-Run `node frontend/tests/integration/hero-animation.cjs` to verify WebGL rendering, drag interaction, pointer response, pause/resume, mobile sizing, reduced motion and fallback behaviour using the same browser setup described below.
-
-Run `node frontend/tests/integration/home-motion.cjs` for scroll reveals, 3D card interaction, deep links, pause persistence, reduced motion and no-JavaScript checks. Set `MOTION_TEST_URL` to check a temporary sharing URL.
-
-Testimonials move continuously from right to left. Hover pauses the row; keyboard focus or touch switches it to manual horizontal browsing. The global motion control, offscreen visibility and reduced-motion settings also pause automatic movement. Empty and single-item sections do not loop. Run `node frontend/tests/integration/testimonials-motion.cjs` to check direction, the loop seam, pause behaviour and mobile browsing.
-
-Technology cards use the same continuous right-to-left row, with all CMS cards inline. Desktop shows three at a time, tablet shows two, and mobile shows one with a preview of the next. Hover pauses movement; touch and keyboard focus allow manual browsing.
+The Hero uses configurable background videos and a poster image. Hero card editors and inactive sculpture/motion settings have been removed. Page content, service records, shared contact details and social links use their admin values; empty areas never load sample records.
 
 ## Super Admin workspace
 
 All admin screens share the S3O Labs navy and violet theme, including dialogs and content editors. The header and footer stay in place while the main content scrolls independently. Sidebar navigation remains scrollable with its scrollbar hidden. The dashboard's content chart uses the existing homepage section/card counts.
+
+Admin navigation keeps the sidebar, header and footer mounted and preserves the sidebar's scroll position. Only the main view resets when the selected page changes. Run `node frontend/tests/integration/admin-navigation.cjs` to check navigation, browser history, mobile menus and unsaved-change handling without publishing edits. The check uses the saved local credentials, or `ADMIN_TEST_EMAIL` and `ADMIN_TEST_PASSWORD` when provided.
 
 Open http://localhost:4001/admin and sign in using the existing local administrator account. Initial local credentials are stored in the ignored `admin-credentials.local.txt` file. After changing credentials in Profile, use the new values; the initial credentials file is not automatically rewritten.
 
 Public registration is disabled, and only active superadmin accounts can sign in. Open **Profile** in the sidebar or select your account in the top bar to change your sign-in email or password. Both actions require your current password. Email changes sign out other sessions; password changes sign out all sessions and invalidate existing recovery tokens. Setup preserves the existing superadmin even after their email changes.
 
 - Dashboard: real section, project, article and media counts, publishing status and recent activity.
-- Hero, About, Services, Tech Stack, Contact: dedicated section and card editors, image selection and visibility controls.
+- Hero, About, Tech Stack, FAQ, Contact and All Sections: editors tailored to the fields displayed in each website area. Hero includes videos, autoplay and company figures.
 - Testimonials: client names, quotes, job titles, companies, optional ratings and photos, sample labels, ordering and section visibility.
-- All Sections: create, edit, reorder and remove homepage sections.
-- Projects and Blog: searchable, paginated tables with create/edit/delete, categories, tags or technologies, cover images and draft/published status.
+- All Sections: manage website areas, visibility, text and item order.
+- Services, Projects and Blog: searchable, paginated records with create/edit/delete, categories, cover images and draft/published status.
 - Uploads: upload JPEG, PNG or WebP images, select images in editors, copy URLs and delete unused files.
-- Site Settings: brand name and footer.
+- Site Settings: company name, footer text and social links. Contact manages the shared email, phone, address and response time.
 - Profile: update the superadmin email and password.
 - Activity Log: the latest 20 sign-in and content events.
 
-Homepage edits become public when **Publish changes** is selected. Project and article editors save individual records; only published records appear at `/projects`, `/blog`, their detail pages, and the homepage. Draft details return 404. Empty collections display an empty state.
+Homepage edits become public when **Publish changes** is selected. Service, project and article editors save individual records; only published records appear at `/projects`, `/blog`, their detail pages and relevant homepage areas. Draft details return 404. Empty collections display an empty state.
 
 Hero, About, Services, Tech Stack, Testimonials, Contact, Projects and Blog support create/read/update/delete. Uploads support upload/read/select/delete; files cannot be renamed or edited in place. Site Settings supports reading and updating the brand and footer. Profile manages the current superadmin's sign-in credentials. All Sections combines the homepage content areas, while Dashboard and Activity Log are read-only.
 

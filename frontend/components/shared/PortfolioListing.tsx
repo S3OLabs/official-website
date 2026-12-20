@@ -4,7 +4,7 @@ import type { CollectionRecord, PageResult } from "@/services/cmsApi";
 import type { SiteContent } from "@/types/content";
 import { PortfolioCards } from "./PortfolioCards";
 import { BrandLogo } from './BrandLogo';
-import { BRAND_SLOGAN } from '@/lib/brand';
+import { Footer } from './Footer';
 
 export default async function PortfolioListing({
   module,
@@ -23,6 +23,7 @@ export default async function PortfolioListing({
     ),
     publicContent<SiteContent>("home"),
   ]);
+  const intro = site.sections.find(section => (section.module || section.id) === module && section.visible);
   function href(category: string, page = 1) {
     const p = new URLSearchParams();
     if (query.q) p.set("q", query.q);
@@ -50,12 +51,10 @@ export default async function PortfolioListing({
           {module === "projects" ? "SELECTED WORK" : "IDEAS & PERSPECTIVES"}
         </span>
         <h1 className="font-[var(--font-space)] text-[clamp(36px,5vw,56px)] font-semibold leading-tight tracking-tight mt-4 mb-4 text-gray-900 dark:text-white">
-          {module === "projects" ? "Built with purpose." : "Thinking forward."}
+          {intro?.title || (module === "projects" ? "Projects" : "Blog")}
         </h1>
         <p className="text-gray-500 dark:text-gray-400 leading-relaxed max-w-[530px] text-lg">
-          {module === "projects"
-            ? "Explore the products and experiences we bring to life."
-            : "Stories, lessons and ideas from our work in technology."}
+          {intro?.description}
         </p>
       </section>
       <section className="px-[8vw] pb-24 max-md:px-[6vw] max-w-[1200px] mx-auto">
@@ -127,12 +126,7 @@ export default async function PortfolioListing({
           </nav>
         )}
       </section>
-      <footer className="py-8 px-[6vw] flex flex-wrap items-center justify-between gap-6 border-t border-gray-100 dark:border-gray-700 text-gray-400 text-xs max-w-[1200px] mx-auto">
-        <Link href="/" aria-label="S3O Labs home" className="inline-flex max-w-full rounded-xl">
-          <BrandLogo variant="full" className="brand-logo--compact" decorative />
-        </Link>
-        <span>{site?.footer || BRAND_SLOGAN}</span>
-      </footer>
+      <Footer site={site}/>
     </main>
   );
 }

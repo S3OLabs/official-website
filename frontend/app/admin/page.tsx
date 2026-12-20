@@ -1,4 +1,4 @@
-import AdminConsole from "@/components/dashboard/AdminConsole";
 export default function AdminPage() {
-  return <AdminConsole />;
+  // The shared layout renders the current view without remounting the sidebar.
+  return null;
 }

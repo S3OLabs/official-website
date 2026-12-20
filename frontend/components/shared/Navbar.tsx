@@ -8,15 +8,14 @@ import { BrandLogo } from './BrandLogo';
 
 type NavItem = { label: string; href: string; section?: string };
 
-const LINKS: NavItem[] = [
-  { label: 'Services', href: '#services', section: 'services' },
+const BASE_LINKS: NavItem[] = [
+  { label: 'Services', href: '/services' },
   { label: 'About', href: '/about' },
-  { label: 'Work', href: '#work', section: 'work' },
   { label: 'Projects', href: '/projects' },
   { label: 'Insights', href: '/blog' },
   { label: 'Contact', href: '#contact', section: 'contact' },
 ];
-const SECTIONS = LINKS.flatMap((l) => (l.section ? [l.section] : []));
+const SECTIONS = BASE_LINKS.flatMap((l) => (l.section ? [l.section] : []));
 const CONDENSE_PX = 64;
 
 function NavAnchor({
@@ -26,7 +25,8 @@ function NavAnchor({
   return item.href.startsWith('#') ? <a href={item.href} {...props} /> : <Link href={item.href} {...props} />;
 }
 
-export function Navbar() {
+export function Navbar({ contactHref = '/#contact' }: { contactHref?: string }) {
+  const LINKS = BASE_LINKS.filter(item=>item.section !== 'contact' || contactHref).map(item=>item.section === 'contact' ? {...item,href:contactHref}:item);
   const { darkMode, toggleDarkMode } = useUi();
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState<string | null>(null);
@@ -197,19 +197,13 @@ export function Navbar() {
               className="absolute rotate-90 scale-0 opacity-0 transition-all duration-500 dark:rotate-0 dark:scale-100 dark:opacity-100"
             />
           </button>
-          <Link
-            href="/login"
-            className="hidden h-9 items-center rounded-full px-3.5 text-[13px] font-medium text-gray-300 transition-colors duration-300 hover:text-white lg:inline-flex"
-          >
-            Sign in
-          </Link>
-          <a
-            href="#contact"
+          {contactHref && <a
+            href={contactHref}
             className="group hidden h-9 items-center gap-1.5 rounded-full bg-indigo-600 pl-4 pr-3 text-[13px] font-medium text-white shadow-[0_8px_22px_-8px_rgba(79,70,229,0.7)] transition-all duration-300 hover:bg-indigo-500 hover:shadow-[0_10px_26px_-8px_rgba(99,102,241,0.85)] lg:inline-flex"
           >
             Get started
             <ArrowRight size={14} className="transition-transform duration-300 group-hover:translate-x-0.5" />
-          </a>
+          </a>}
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
@@ -259,22 +253,15 @@ export function Navbar() {
             </NavAnchor>
           ))}
         </nav>
-        <div className="mt-2 grid grid-cols-2 gap-2 border-t border-white/10 pt-3">
-          <Link
-            href="/login"
-            onClick={() => setOpen(false)}
-            className="inline-flex h-11 items-center justify-center rounded-full border border-white/15 text-sm font-medium text-white"
-          >
-            Sign in
-          </Link>
-          <a
-            href="#contact"
+        <div className="mt-2 grid gap-2 border-t border-white/10 pt-3">
+          {contactHref && <a
+            href={contactHref}
             onClick={() => setOpen(false)}
             className="inline-flex h-11 items-center justify-center gap-1.5 rounded-full bg-indigo-600 text-sm font-medium text-white"
           >
             Get started
             <ArrowRight size={15} />
-          </a>
+          </a>}
         </div>
       </div>
     </header>

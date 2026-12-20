@@ -1,5 +1,4 @@
 import { notFound } from "next/navigation";
-import AdminConsole from "@/components/dashboard/AdminConsole";
 export default async function ModulePage({
   params,
 }: {
@@ -20,7 +19,6 @@ export default async function ModulePage({
       "content",
       "media",
       "settings",
-      "motion",
       "activity",
       "profile",
       "analytics",
@@ -29,5 +27,6 @@ export default async function ModulePage({
     ].includes(module)
   )
     notFound();
-  return <AdminConsole key={module} module={module} />;
+  // Keep route validation here; the persistent layout renders the selected view.
+  return null;
 }

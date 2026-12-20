@@ -4,7 +4,7 @@ import type { CollectionRecord } from "@/services/cmsApi";
 import { publicContent } from "@/lib/publicContent";
 import type { SiteContent } from "@/types/content";
 import { BrandLogo } from './BrandLogo';
-import { BRAND_SLOGAN } from '@/lib/brand';
+import { Footer } from './Footer';
 
 export default async function PortfolioDetail({
   module,
@@ -83,12 +83,7 @@ export default async function PortfolioDetail({
           </a>
         )}
       </article>
-      <footer className="py-8 px-[6vw] flex flex-wrap items-center justify-between gap-6 border-t border-gray-100 dark:border-gray-700 text-gray-400 text-xs max-w-[1200px] mx-auto">
-        <Link className="inline-flex max-w-full rounded-xl" href="/" aria-label="S3O Labs home">
-          <BrandLogo variant="full" className="brand-logo--compact" decorative />
-        </Link>
-        <span>{site?.footer || BRAND_SLOGAN}</span>
-      </footer>
+      <Footer site={site}/>
     </main>
   );
 }

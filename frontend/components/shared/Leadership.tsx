@@ -4,13 +4,6 @@ import { SectionHeader } from './SectionHeader';
 
 export type TeamMember = { id: string; name: string; role: string; image: string };
 
-const FALLBACK: TeamMember[] = [
-  { id: 'f1', name: 'Alexander Chen', role: 'CEO & Co-Founder', image: '/images/team/ceo.jpg' },
-  { id: 'f2', name: 'Sarah Mitchell', role: 'CTO & Co-Founder', image: '/images/team/cto.jpg' },
-  { id: 'f3', name: 'James Rivera', role: 'VP of Engineering', image: '/images/team/vp-eng.jpg' },
-  { id: 'f4', name: 'Emily Nakamura', role: 'Head of Design', image: '/images/team/design.jpg' },
-];
-
 function TeamImage({ name, src }: { name: string; src: string }) {
   const initials = name.split(' ').map((w) => w[0]).join('');
   return (
@@ -35,13 +28,13 @@ function TeamImage({ name, src }: { name: string; src: string }) {
 }
 
 export function Leadership({ members }: { members?: TeamMember[] }) {
-  const team = members?.length ? members : FALLBACK;
+  if (!members?.length) return null;
   return (
     <section className="bg-white px-6 py-24 transition-colors dark:bg-gray-900 md:px-10 md:py-32">
       <div className="mx-auto max-w-7xl">
         <SectionHeader eyebrow="Leadership" title="Our leadership team" align="center" />
         <div className="flex flex-wrap justify-center gap-6">
-          {team.map((m, i) => (
+          {members.map((m, i) => (
             <ScrollReveal key={m.id} delay={i * 110} duration={900} className="w-full sm:w-[calc(50%-12px)] lg:w-[calc(25%-18px)]">
               <div className="group">
                 <TeamImage name={m.name} src={m.image} />

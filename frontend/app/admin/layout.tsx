@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import AdminConsole from "@/components/dashboard/AdminConsole";
 export default async function AdminLayout({
   children,
 }: {
@@ -14,5 +15,5 @@ export default async function AdminLayout({
   if (!response.ok) redirect("/login");
   const user = await response.json();
   if (!user.roles.includes("SUPER_ADMIN")) redirect("/");
-  return <>{children}</>;
+  return <AdminConsole>{children}</AdminConsole>;
 }

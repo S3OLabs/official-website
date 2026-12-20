@@ -1,7 +1,7 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSelectedLayoutSegment } from "next/navigation";
 import {
   Alert,
   Avatar,
@@ -14,7 +14,6 @@ import {
   DialogTitle,
   FormControlLabel,
   IconButton,
-  Slider,
   Switch,
   TextField,
   ThemeProvider,
@@ -50,7 +49,6 @@ import {
   UserRound,
   Users,
   HelpCircle,
-  Wand2,
   X,
 } from "lucide-react";
 import {
@@ -60,7 +58,7 @@ import {
   type MediaAsset,
 } from "@/services/cmsApi";
 import { useUi } from "@/contexts/UiProvider";
-import type { MotionSettings, SiteContent } from "@/types/content";
+import type { SiteContent } from "@/types/content";
 import CollectionManager from "./CollectionManager";
 import { BrandLogo } from '@/components/shared/BrandLogo';
 import Profile from './Profile';
@@ -98,7 +96,6 @@ const navigation = [
   { id: "analytics", label: "Analytics", icon: BarChart3 },
   { id: "contacts", label: "Messages", icon: Inbox },
   { id: "settings", label: "Site Settings", icon: Settings },
-  { id: "motion", label: "Animation", icon: Wand2 },
   { id: "activity", label: "Activity Log", icon: Activity },
 ];
 const descriptions: Record<string, string> = {
@@ -116,23 +113,18 @@ const descriptions: Record<string, string> = {
   content: "Manage every section of your homepage.",
   media: "One home for all your website images.",
   settings: "Manage your brand and site identity.",
-  motion: "Control how lively your website's animations feel.",
   activity: "The latest changes and account activity.",
   profile: "Manage your superadmin email and password.",
   analytics: "Website traffic, engagement and performance.",
   contacts: "Messages from your contact form.",
 };
-const DEFAULT_MOTION: MotionSettings = {
-  speed: 1,
-  intensity: 1,
-  autoplay: true,
-};
 export default function AdminConsole({
-  module = "dashboard",
+  children,
 }: {
-  module?: string;
+  children: ReactNode;
 }) {
   const router = useRouter();
+  const module = useSelectedLayoutSegment() ?? "dashboard";
   const { notify, confirm } = useUi();
   const [content, setContent] = useState<SiteContent | null>(null);
   const [csrf, setCsrf] = useState("");
@@ -141,7 +133,6 @@ export default function AdminConsole({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [mobile, setMobile] = useState(false);
-  const navigationRef = useRef<HTMLDivElement>(null);
   const [logs, setLogs] = useState<ActivityRecord[]>([]);
   const [updated, setUpdated] = useState("");
   const [stats, setStats] = useState<{
@@ -150,15 +141,6 @@ export default function AdminConsole({
     media: number;
   } | null>(null);
   const title = navigation.find((n) => n.id === module)?.label || "Dashboard";
-  useEffect(() => {
-    const container = navigationRef.current;
-    const active = container?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (!container || !active) return;
-    const frame = container.getBoundingClientRect();
-    const item = active.getBoundingClientRect();
-    if (item.top < frame.top + 8) container.scrollTop -= frame.top - item.top + 8;
-    else if (item.bottom > frame.bottom - 8) container.scrollTop += item.bottom - frame.bottom + 8;
-  }, [module]);
   const refresh = useCallback(async () => {
     const [log, p, b, m] = await Promise.all([
       cmsApi<ActivityRecord[]>("admin/activity"),
@@ -173,6 +155,8 @@ export default function AdminConsole({
     let active = true;
     (async () => {
       setError("");
+      setDirty(false);
+      setContent(null);
       const me = await cmsApi<{ email: string; csrfToken: string }>("auth/me");
       const page = await cmsApi<{ seo: SiteContent; updatedAt: string }>(
         "admin/content",
@@ -189,7 +173,7 @@ export default function AdminConsole({
     return () => {
       active = false;
     };
-  }, [refresh]);
+  }, [module, refresh]);
   useEffect(() => {
     const handler = (e: BeforeUnloadEvent) => {
       if (dirty) {
@@ -220,7 +204,7 @@ export default function AdminConsole({
       }))
     )
       return;
-    router.push(id === "dashboard" ? "/admin" : "/admin/" + id);
+    router.push(id === "dashboard" ? "/admin" : "/admin/" + id, { scroll: false });
     setMobile(false);
   }
   async function publish() {
@@ -289,7 +273,7 @@ export default function AdminConsole({
               <X size={18} />
             </IconButton>
           </div>
-          <div className="cms-nav" ref={navigationRef}>
+          <div className="cms-nav">
             {navigation.map((n) => (
               <div key={n.id}>
                 {n.group && <p className="cms-nav-group">{n.group}</p>}
@@ -361,8 +345,10 @@ export default function AdminConsole({
               </button>
             </div>
           </header>
-          <main className="cms-main" id="admin-content" tabIndex={-1}>
+          <main key={module} className="cms-main" id="admin-content" tabIndex={-1}>
             <div className="cms-content">
+              {children}
+              {navigation.some((item) => item.id === module) && <>
               <div className="cms-page-heading">
                 <div>
                   <span className="cms-eyebrow">
@@ -375,14 +361,15 @@ export default function AdminConsole({
                 [
                   "hero",
                   "about",
-                  "services",
                   "tech-stack",
                   "testimonials",
                   "faq",
                   "contact",
                   "content",
+                  "projects",
+                  "blog",
                   "settings",
-                  "motion",
+                  "services",
                 ].includes(module) ? (
                   <Button
                     variant="contained"
@@ -602,7 +589,6 @@ export default function AdminConsole({
                 [
                   "hero",
                   "about",
-                  "services",
                   "tech-stack",
                   "testimonials",
                   "faq",
@@ -619,8 +605,14 @@ export default function AdminConsole({
                     dirty={dirty}
                   />
                 )}
+              {content && module === 'contact' && <section className="cms-panel"><div className="cms-toolbar"><div><h2>Contact details</h2><p>Used by the contact section and footer. Empty details are hidden.</p></div></div><div className="cms-form">{([
+                ['contactEmail','Contact email'],['contactPhone','Phone number'],['contactAddress','Office address'],['responseTime','Response time']
+              ] as const).map(([field,label])=><TextField key={field} label={label} value={content[field] || ''} type={field === 'contactEmail'?'email':'text'} onChange={e=>change(content=>{content[field]=e.target.value;})} fullWidth disabled={busy}/>)}</div></section>}
               {content && (module === "projects" || module === "blog" || module === "services") && (
+                <>
                 <CollectionManager module={module} csrf={csrf} />
+                <details className="cms-panel cms-introduction-editor"><summary>Page introduction</summary><SiteEditor module={module} content={content} change={change} csrf={csrf} busy={busy} save={publish} dirty={dirty}/></details>
+                </>
               )}
               {content && module === "media" && (
                 <section className="cms-panel">
@@ -662,18 +654,6 @@ export default function AdminConsole({
                       multiline
                       minRows={2}
                       disabled={busy}
-                    />
-                    <TextField
-                      label="Contact email"
-                      type="email"
-                      value={content.contactEmail || ""}
-                      onChange={(e) =>
-                        change((c) => {
-                          c.contactEmail = e.target.value;
-                        })
-                      }
-                      disabled={busy}
-                      helperText="Displayed in your footer and contact section"
                     />
                   </div>
                 </section>
@@ -735,114 +715,6 @@ export default function AdminConsole({
                 </section>
                 </div>
               )}
-              {content && module === "motion" && (
-                <section className="cms-panel cms-settings">
-                  <div className="cms-toolbar">
-                    <div>
-                      <h2>Animation controls</h2>
-                      <p>
-                        Tune how fast and how strongly every animated element on
-                        your website moves — the hero sculpture, floating
-                        cards, scroll reveals, card tilt, and the testimonials
-                        and technology rows.
-                      </p>
-                    </div>
-                    <Wand2 size={22} />
-                  </div>
-                  <div className="cms-form">
-                    <div>
-                      <FormControlLabel
-                        control={
-                          <Switch
-                            checked={
-                              (content.motion ?? DEFAULT_MOTION).autoplay
-                            }
-                            disabled={busy}
-                            onChange={(e) =>
-                              change((c) => {
-                                c.motion = {
-                                  ...(c.motion ?? DEFAULT_MOTION),
-                                  autoplay: e.target.checked,
-                                };
-                              })
-                            }
-                          />
-                        }
-                        label="Autoplay animations for new visitors"
-                      />
-                      <p className="text-[var(--muted)] leading-relaxed">
-                        Visitors can always pause or resume motion themselves;
-                        this only sets the default they see first.
-                      </p>
-                    </div>
-                    <div>
-                      <label>
-                        Speed —{" "}
-                        {(content.motion ?? DEFAULT_MOTION).speed.toFixed(1)}x
-                      </label>
-                      <Slider
-                        value={(content.motion ?? DEFAULT_MOTION).speed}
-                        min={0.5}
-                        max={2}
-                        step={0.1}
-                        marks={[
-                          { value: 0.5, label: "Slower" },
-                          { value: 1, label: "Default" },
-                          { value: 2, label: "Faster" },
-                        ]}
-                        disabled={busy}
-                        onChange={(_, value) =>
-                          change((c) => {
-                            c.motion = {
-                              ...(c.motion ?? DEFAULT_MOTION),
-                              speed: Math.round((value as number) * 10) / 10,
-                            };
-                          })
-                        }
-                      />
-                    </div>
-                    <div>
-                      <label>
-                        Intensity —{" "}
-                        {(content.motion ?? DEFAULT_MOTION).intensity.toFixed(1)}
-                        x
-                      </label>
-                      <Slider
-                        value={(content.motion ?? DEFAULT_MOTION).intensity}
-                        min={0.5}
-                        max={2}
-                        step={0.1}
-                        marks={[
-                          { value: 0.5, label: "Subtle" },
-                          { value: 1, label: "Default" },
-                          { value: 2, label: "Dramatic" },
-                        ]}
-                        disabled={busy}
-                        onChange={(_, value) =>
-                          change((c) => {
-                            c.motion = {
-                              ...(c.motion ?? DEFAULT_MOTION),
-                              intensity: Math.round((value as number) * 10) / 10,
-                            };
-                          })
-                        }
-                      />
-                    </div>
-                    <div className="cms-save-bar">
-                      <span>
-                        {dirty ? "Unpublished changes" : "All changes published"}
-                      </span>
-                      <Button
-                        variant="contained"
-                        disabled={busy || !dirty}
-                        onClick={publish}
-                      >
-                        Publish changes
-                      </Button>
-                    </div>
-                  </div>
-                </section>
-              )}
               {content && module === "profile" && (
                 <Profile csrf={csrf} onEmailChange={setEmail} />
               )}
@@ -873,6 +745,7 @@ export default function AdminConsole({
                   <ActivityFeed logs={logs} />
                 </section>
               )}
+              </>}
             </div>
           </main>
           <footer className="cms-footer">
