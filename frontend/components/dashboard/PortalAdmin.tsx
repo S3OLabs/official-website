@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, MenuItem, Switch, TextField, FormControlLabel, Alert } from "@mui/material";
-import { Plus, Pencil, Trash2, Users, FolderKanban, FileText, Receipt, Upload, X, Copy, CheckCircle2 } from "lucide-react";
+import { Plus, Pencil, Trash2, Users, FolderKanban, FileText, Receipt, Upload, X, Copy, CheckCircle2, Send, Link2 } from "lucide-react";
 import { cmsApi } from "@/services/cmsApi";
 import { useUi } from "@/contexts/UiProvider";
 
@@ -57,6 +57,49 @@ export default function PortalAdmin({ csrf }: { csrf: string }) {
 
   const [copiedPass, setCopiedPass] = useState("");
 
+  // Invite link dialog
+  const [inviteDlg, setInviteDlg] = useState(false);
+  const [inviteData, setInviteData] = useState<{ name: string; email: string; password: string } | null>(null);
+  const [inviteCopied, setInviteCopied] = useState(false);
+
+  function getPortalUrl() {
+    if (typeof window !== "undefined") return `${window.location.origin}/portal/login`;
+    return "/portal/login";
+  }
+
+  function buildInviteMessage(data: { name: string; email: string; password: string }) {
+    return `Hi ${data.name},\n\nYour client portal account has been created. You can log in using the link below:\n\n Portal: ${getPortalUrl()}\n Email: ${data.email}\n Temporary Password: ${data.password}\n\nYou will be asked to set a new password on your first login.\n\nBest regards,\nS3O Labs`;
+  }
+
+  function showInviteDialog(name: string, email: string, password: string) {
+    setInviteData({ name, email, password });
+    setInviteCopied(false);
+    setInviteDlg(true);
+  }
+
+  function copyInviteMessage() {
+    if (!inviteData) return;
+    navigator.clipboard.writeText(buildInviteMessage(inviteData));
+    setInviteCopied(true);
+    setTimeout(() => setInviteCopied(false), 3000);
+    notify("Invite message copied to clipboard!", "success");
+  }
+
+  function copyInviteLink() {
+    navigator.clipboard.writeText(getPortalUrl());
+    notify("Portal link copied!", "success");
+  }
+
+  async function resendInvite(c: ClientRecord) {
+    const pw = Array.from({ length: 12 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789"[Math.floor(Math.random() * 57)]).join("");
+    setBusy(true);
+    try {
+      await cmsApi(`admin/portal/clients/${c.id}`, { method: "PUT", body: JSON.stringify({ resetPassword: pw }) }, csrf);
+      await load();
+      showInviteDialog(c.name, c.email, pw);
+    } catch (e) { notify((e as Error).message, "error"); } finally { setBusy(false); }
+  }
+
   const load = useCallback(async () => {
     setLoading(true);
     try {
@@ -95,7 +138,12 @@ export default function PortalAdmin({ csrf }: { csrf: string }) {
         notify("Client updated.", "success");
       } else {
         await cmsApi("admin/portal/clients", { method: "POST", body: JSON.stringify({ name: cName, email: cEmail, company: cCompany, phone: cPhone, tempPassword: cPass }) }, csrf);
-        notify("Client created. Share the temporary password with them.", "success");
+        const savedPass = cPass;
+        const savedName = cName;
+        const savedEmail = cEmail;
+        setClientDlg(false); await load();
+        showInviteDialog(savedName, savedEmail, savedPass);
+        return;
       }
       setClientDlg(false); await load();
     } catch (e) { notify((e as Error).message, "error"); } finally { setBusy(false); }
@@ -359,7 +407,7 @@ export default function PortalAdmin({ csrf }: { csrf: string }) {
             <td><Switch size="small" checked={c.status === "ACTIVE"} onChange={() => toggleClientStatus(c)} /></td>
             <td>{c.mustChangePassword ? <Chip size="small" label="Temp" variant="outlined" color="warning" /> : <Chip size="small" label="Set" variant="outlined" color="success" />}</td>
             <td style={{ fontSize: 12 }}>{c.lastLoginAt ? new Date(c.lastLoginAt).toLocaleDateString() : "Never"}</td>
-            <td><div className="cms-actions"><IconButton onClick={() => openEditClient(c)}><Pencil size={16} /></IconButton><IconButton color="error" onClick={() => deleteClient(c)}><Trash2 size={16} /></IconButton></div></td>
+            <td><div className="cms-actions"><Button size="small" variant="outlined" startIcon={<Send size={14} />} onClick={() => resendInvite(c)} sx={{ mr: 0.5, textTransform: "none", fontSize: 12 }}>Send invite</Button><IconButton onClick={() => openEditClient(c)}><Pencil size={16} /></IconButton><IconButton color="error" onClick={() => deleteClient(c)}><Trash2 size={16} /></IconButton></div></td>
           </tr>)}
         </tbody></table></div> : <div className="cms-empty"><Users size={34} /><h3>No clients yet</h3><p>Create a client account to get started.</p></div>}
       </section>}
@@ -411,6 +459,45 @@ export default function PortalAdmin({ csrf }: { csrf: string }) {
           </div></DialogContent>
           <DialogActions><Button onClick={() => setProjectDlg(false)}>Cancel</Button><Button type="submit" variant="contained" disabled={busy}>{busy ? "Saving…" : "Save"}</Button></DialogActions>
         </form>
+      </Dialog>
+
+      {/* Invite Link Dialog */}
+      <Dialog open={inviteDlg} onClose={() => setInviteDlg(false)} fullWidth maxWidth="sm">
+        <DialogTitle sx={{ display: "flex", alignItems: "center", gap: 1 }}><Send size={20} /> Send Client Invite</DialogTitle>
+        <DialogContent>
+          {inviteData && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+              <Alert severity="success" sx={{ mt: 1 }}>Client account is ready. Share the details below with your client.</Alert>
+              <div style={{ background: "rgba(99,102,241,0.06)", borderRadius: 12, padding: 20 }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                  <div><span style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: 1, opacity: 0.5 }}>Portal Link</span>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 4 }}>
+                      <code style={{ fontSize: 13, flex: 1, wordBreak: "break-all" }}>{getPortalUrl()}</code>
+                      <IconButton size="small" onClick={copyInviteLink}><Link2 size={16} /></IconButton>
+                    </div>
+                  </div>
+                  <div><span style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: 1, opacity: 0.5 }}>Email</span><p style={{ margin: "4px 0 0", fontSize: 14, fontWeight: 600 }}>{inviteData.email}</p></div>
+                  <div><span style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: 1, opacity: 0.5 }}>Temporary Password</span>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 4 }}>
+                      <code style={{ fontSize: 14, fontWeight: 600, background: "rgba(0,0,0,0.2)", padding: "4px 8px", borderRadius: 6 }}>{inviteData.password}</code>
+                      <IconButton size="small" onClick={() => { navigator.clipboard.writeText(inviteData.password); notify("Password copied!", "success"); }}><Copy size={16} /></IconButton>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div style={{ background: "rgba(0,0,0,0.15)", borderRadius: 8, padding: 14 }}>
+                <p style={{ fontSize: 12, opacity: 0.6, margin: "0 0 8px" }}>Preview of invite message:</p>
+                <pre style={{ fontSize: 12, lineHeight: 1.6, whiteSpace: "pre-wrap", margin: 0, opacity: 0.85 }}>{buildInviteMessage(inviteData)}</pre>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setInviteDlg(false)}>Close</Button>
+          <Button variant="contained" startIcon={inviteCopied ? <CheckCircle2 size={16} /> : <Copy size={16} />} onClick={copyInviteMessage} color={inviteCopied ? "success" : "primary"}>
+            {inviteCopied ? "Copied!" : "Copy invite message"}
+          </Button>
+        </DialogActions>
       </Dialog>
     </>
   );

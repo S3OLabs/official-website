@@ -71,7 +71,7 @@ async function checkProjectAccess(db: PrismaService, clientId: string, projectId
 }
 
 // ─── Client Auth ───
-@Controller("api/v1/portal")
+@Controller("portal")
 export class PortalController {
   constructor(private db: PrismaService) {}
 
@@ -280,7 +280,7 @@ export class PortalController {
 }
 
 // ─── Admin Portal Management ───
-@Controller("api/v1/admin/portal")
+@Controller("admin/portal")
 export class AdminPortalController {
   constructor(private db: PrismaService) {}
 
