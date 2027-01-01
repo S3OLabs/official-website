@@ -351,6 +351,7 @@ model ClientProject {
   srsComments SrsComment[]
   quotations  ProjectQuotation[]
   payments    ProjectPayment[]
+  bugReports  BugReport[]
 }
 
 model ClientProjectAccess {
@@ -549,6 +550,38 @@ model ProjectPayment {
   updatedAt   DateTime @updatedAt
   project     ClientProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
   @@index([projectId])
+}
+
+model BugReport {
+  id          String   @id @default(uuid())
+  projectId   String
+  title       String
+  description String   @db.Text
+  type        String   @default("BUG")
+  severity    String   @default("MEDIUM")
+  status      String   @default("OPEN")
+  priority    String   @default("MEDIUM")
+  reportedBy  String   @default("Admin")
+  assignee    String?
+  stepsToReproduce String? @db.Text
+  expectedBehavior String? @db.Text
+  actualBehavior   String? @db.Text
+  environment String?
+  affectedVersion String?
+  fixedVersion    String?
+  resolution      String? @db.Text
+  attachments     Json?
+  cveId           String?
+  cvssScore       Float?
+  exploitability  String?
+  affectedComponent String?
+  remediationPlan   String? @db.Text
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  project     ClientProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  @@index([projectId])
+  @@index([status])
+  @@index([type])
 }
 
 model ActivityLog {

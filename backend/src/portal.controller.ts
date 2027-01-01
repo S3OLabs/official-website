@@ -1069,4 +1069,98 @@ export class AdminPortalController {
     });
     return { ok: true };
   }
+
+  // ─── Bug & Vulnerability Reports: CRUD ───
+  @Get("projects/:id/bugs")
+  async listBugs(@Param("id") id: string) {
+    return this.db.bugReport.findMany({
+      where: { projectId: id },
+      orderBy: { createdAt: "desc" },
+    });
+  }
+
+  @Post("projects/:id/bugs")
+  async createBug(@Param("id") id: string, @Body() body: any) {
+    const project = await this.db.clientProject.findUnique({ where: { id } });
+    if (!project) throw new NotFoundException();
+    const bug = await this.db.bugReport.create({
+      data: {
+        projectId: id,
+        title: body.title,
+        description: body.description || "",
+        type: body.type || "BUG",
+        severity: body.severity || "MEDIUM",
+        status: body.status || "OPEN",
+        priority: body.priority || "MEDIUM",
+        reportedBy: body.reportedBy || "Admin",
+        assignee: body.assignee || null,
+        stepsToReproduce: body.stepsToReproduce || null,
+        expectedBehavior: body.expectedBehavior || null,
+        actualBehavior: body.actualBehavior || null,
+        environment: body.environment || null,
+        affectedVersion: body.affectedVersion || null,
+        cveId: body.cveId || null,
+        cvssScore: body.cvssScore ? parseFloat(body.cvssScore) : null,
+        exploitability: body.exploitability || null,
+        affectedComponent: body.affectedComponent || null,
+        remediationPlan: body.remediationPlan || null,
+      },
+    });
+    await this.db.projectActivity.create({
+      data: { projectId: id, action: "BUG_CREATED", detail: `Created ${body.type || "BUG"}: ${body.title}`, adminName: "Admin" },
+    });
+    return bug;
+  }
+
+  @Get("projects/:id/bugs/:bugId")
+  async getBug(@Param("id") id: string, @Param("bugId") bugId: string) {
+    const bug = await this.db.bugReport.findFirst({ where: { id: bugId, projectId: id } });
+    if (!bug) throw new NotFoundException();
+    return bug;
+  }
+
+  @Put("projects/:id/bugs/:bugId")
+  async updateBug(@Param("id") id: string, @Param("bugId") bugId: string, @Body() body: any) {
+    const bug = await this.db.bugReport.findFirst({ where: { id: bugId, projectId: id } });
+    if (!bug) throw new NotFoundException();
+    const data: any = {};
+    if (body.title !== undefined) data.title = body.title;
+    if (body.description !== undefined) data.description = body.description;
+    if (body.type !== undefined) data.type = body.type;
+    if (body.severity !== undefined) data.severity = body.severity;
+    if (body.status !== undefined) data.status = body.status;
+    if (body.priority !== undefined) data.priority = body.priority;
+    if (body.reportedBy !== undefined) data.reportedBy = body.reportedBy;
+    if (body.assignee !== undefined) data.assignee = body.assignee;
+    if (body.stepsToReproduce !== undefined) data.stepsToReproduce = body.stepsToReproduce;
+    if (body.expectedBehavior !== undefined) data.expectedBehavior = body.expectedBehavior;
+    if (body.actualBehavior !== undefined) data.actualBehavior = body.actualBehavior;
+    if (body.environment !== undefined) data.environment = body.environment;
+    if (body.affectedVersion !== undefined) data.affectedVersion = body.affectedVersion;
+    if (body.fixedVersion !== undefined) data.fixedVersion = body.fixedVersion;
+    if (body.resolution !== undefined) data.resolution = body.resolution;
+    if (body.cveId !== undefined) data.cveId = body.cveId;
+    if (body.cvssScore !== undefined) data.cvssScore = body.cvssScore ? parseFloat(body.cvssScore) : null;
+    if (body.exploitability !== undefined) data.exploitability = body.exploitability;
+    if (body.affectedComponent !== undefined) data.affectedComponent = body.affectedComponent;
+    if (body.remediationPlan !== undefined) data.remediationPlan = body.remediationPlan;
+    const updated = await this.db.bugReport.update({ where: { id: bugId }, data });
+    if (body.status && body.status !== bug.status) {
+      await this.db.projectActivity.create({
+        data: { projectId: id, action: "BUG_STATUS_CHANGED", detail: `${bug.type} "${bug.title}" status: ${bug.status} → ${body.status}`, adminName: "Admin" },
+      });
+    }
+    return updated;
+  }
+
+  @Delete("projects/:id/bugs/:bugId")
+  async deleteBug(@Param("id") id: string, @Param("bugId") bugId: string) {
+    const bug = await this.db.bugReport.findFirst({ where: { id: bugId, projectId: id } });
+    if (!bug) throw new NotFoundException();
+    await this.db.bugReport.delete({ where: { id: bugId } });
+    await this.db.projectActivity.create({
+      data: { projectId: id, action: "BUG_DELETED", detail: `Deleted ${bug.type}: ${bug.title}`, adminName: "Admin" },
+    });
+    return { ok: true };
+  }
 }
