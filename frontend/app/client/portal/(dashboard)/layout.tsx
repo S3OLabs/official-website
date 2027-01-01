@@ -8,8 +8,8 @@ import { FolderKanban, FileText, Receipt, Activity, LogOut, Menu, X, Home, User 
 type ClientInfo = { id: string; name: string; email: string; company: string; mustChangePassword: boolean };
 
 const nav = [
-  { href: "/portal", label: "Dashboard", icon: Home },
-  { href: "/portal/projects", label: "Projects", icon: FolderKanban },
+  { href: "/client/portal", label: "Dashboard", icon: Home },
+  { href: "/client/portal/projects", label: "Projects", icon: FolderKanban },
 ];
 
 export default function PortalLayout({ children }: { children: ReactNode }) {
@@ -21,14 +21,14 @@ export default function PortalLayout({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     portalApi<ClientInfo>("me").then(c => {
-      if (c.mustChangePassword) { router.replace("/portal/change-password"); return; }
+      if (c.mustChangePassword) { router.replace("/client/portal/change-password"); return; }
       setClient(c);
-    }).catch(() => router.replace("/portal/login")).finally(() => setLoading(false));
+    }).catch(() => router.replace("/client/portal/login")).finally(() => setLoading(false));
   }, [router]);
 
   async function logout() {
     await portalApi("logout", { method: "POST" }).catch(() => {});
-    router.replace("/portal/login");
+    router.replace("/client/portal/login");
   }
 
   if (loading || !client) return (
@@ -43,7 +43,7 @@ export default function PortalLayout({ children }: { children: ReactNode }) {
       <aside className={`fixed lg:sticky top-0 left-0 z-50 h-screen w-64 bg-gray-900 border-r border-gray-800 flex flex-col transition-transform lg:translate-x-0 ${mobile ? "translate-x-0" : "-translate-x-full"}`}>
         <div className="p-5 border-b border-gray-800">
           <div className="flex items-center justify-between">
-            <Link href="/portal" className="text-lg font-bold text-white">S3O Labs</Link>
+            <Link href="/client/portal" className="text-lg font-bold text-white">S3O Labs</Link>
             <button className="lg:hidden text-gray-400" onClick={() => setMobile(false)}><X size={20} /></button>
           </div>
           <p className="text-xs text-indigo-400 mt-0.5">Client Portal</p>

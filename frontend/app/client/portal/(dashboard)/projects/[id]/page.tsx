@@ -42,7 +42,7 @@ export default function ProjectDetail() {
         portalApi<ActivityItem[]>(`projects/${id}/activity`),
       ]);
       setProject(p); setTasks(t); setDocs(d); setInvoices(inv); setActivities(act);
-    } catch { router.push("/portal"); }
+    } catch { router.push("/client/portal"); }
     finally { setLoading(false); }
   }, [id, router]);
 
@@ -71,7 +71,7 @@ export default function ProjectDetail() {
   return (
     <div className="max-w-7xl">
       {/* Header */}
-      <button onClick={() => router.push("/portal/projects")} className="flex items-center gap-1.5 text-sm text-gray-400 hover:text-white mb-4 transition-colors"><ArrowLeft size={16} /> Back to projects</button>
+      <button onClick={() => router.push("/client/portal/projects")} className="flex items-center gap-1.5 text-sm text-gray-400 hover:text-white mb-4 transition-colors"><ArrowLeft size={16} /> Back to projects</button>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
           <div className="flex items-center gap-2 mb-1"><span className="text-xs font-mono text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded">{project.code}</span><span className={`text-xs px-2 py-0.5 rounded-full ${project.status === "ACTIVE" ? "bg-green-500/10 text-green-400" : "bg-gray-800 text-gray-400"}`}>{project.status}</span></div>

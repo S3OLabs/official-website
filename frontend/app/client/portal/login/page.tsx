@@ -92,7 +92,7 @@ export default function PortalLogin() {
       const res = await portalApi<{ mustChangePassword: boolean }>("login", {
         method: "POST", body: JSON.stringify({ email, password }),
       });
-      router.push(res.mustChangePassword ? "/portal/change-password" : "/portal");
+      router.push(res.mustChangePassword ? "/client/portal/change-password" : "/client/portal");
     } catch (e) {
       setError((e as Error).message);
     } finally {

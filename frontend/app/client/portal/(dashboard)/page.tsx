@@ -51,7 +51,7 @@ export default function PortalDashboard() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {projects.map(p => (
-            <Link key={p.id} href={`/portal/projects/${p.id}`} className="bg-gray-900 border border-gray-800 rounded-xl p-5 hover:border-indigo-500/30 transition-colors group">
+            <Link key={p.id} href={`/client/portal/projects/${p.id}`} className="bg-gray-900 border border-gray-800 rounded-xl p-5 hover:border-indigo-500/30 transition-colors group">
               <div className="flex items-start justify-between mb-3">
                 <div>
                   <span className="text-xs font-mono text-indigo-400">{p.code}</span>

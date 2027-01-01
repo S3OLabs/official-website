@@ -64,7 +64,7 @@ export default function PortalAdmin({ csrf }: { csrf: string }) {
 
   function getPortalUrl() {
     if (typeof window !== "undefined") return `${window.location.origin}/portal/login`;
-    return "/portal/login";
+    return "/client/portal/login";
   }
 
   function buildInviteMessage(data: { name: string; email: string; password: string }) {

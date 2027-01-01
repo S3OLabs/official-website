@@ -18,7 +18,7 @@ export default function ChangePassword() {
     setBusy(true); setError("");
     try {
       await portalApi("change-password", { method: "POST", body: JSON.stringify({ currentPassword, newPassword }) });
-      router.push("/portal");
+      router.push("/client/portal");
     } catch (e) {
       setError((e as Error).message);
     } finally { setBusy(false); }

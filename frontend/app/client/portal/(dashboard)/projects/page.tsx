@@ -16,7 +16,7 @@ export default function ProjectsList() {
       <h1 className="text-2xl font-bold text-white mb-6">Projects</h1>
       <div className="space-y-3">
         {projects.map(p => (
-          <Link key={p.id} href={`/portal/projects/${p.id}`} className="flex items-center gap-4 bg-gray-900 border border-gray-800 rounded-xl p-5 hover:border-indigo-500/30 transition-colors group">
+          <Link key={p.id} href={`/client/portal/projects/${p.id}`} className="flex items-center gap-4 bg-gray-900 border border-gray-800 rounded-xl p-5 hover:border-indigo-500/30 transition-colors group">
             <div className="h-10 w-10 rounded-lg bg-indigo-600/10 flex items-center justify-center text-indigo-400"><FolderKanban size={20} /></div>
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2"><span className="text-xs font-mono text-indigo-400">{p.code}</span><h3 className="text-white font-medium">{p.name}</h3></div>
