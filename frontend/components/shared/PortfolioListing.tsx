@@ -3,6 +3,8 @@ import { publicContent } from "@/lib/publicContent";
 import type { CollectionRecord, PageResult } from "@/services/cmsApi";
 import type { SiteContent } from "@/types/content";
 import { PortfolioCards } from "./PortfolioCards";
+import { BrandLogo } from './BrandLogo';
+import { Footer } from './Footer';
 
 export default async function PortfolioListing({
   module,
@@ -21,6 +23,7 @@ export default async function PortfolioListing({
     ),
     publicContent<SiteContent>("home"),
   ]);
+  const intro = site.sections.find(section => (section.module || section.id) === module && section.visible);
   function href(category: string, page = 1) {
     const p = new URLSearchParams();
     if (query.q) p.set("q", query.q);
@@ -30,28 +33,28 @@ export default async function PortfolioListing({
   }
   return (
     <main className="min-h-screen bg-white dark:bg-gray-900">
-      <nav className="h-[90px] px-[6vw] flex items-center justify-between max-w-[1200px] mx-auto">
-        <Link href="/" className="font-[family-name:var(--font-space)] font-bold tracking-[.18em] text-sm text-gray-900 dark:text-white">
-          {site?.brand || "S3O Labs"}
-        </Link>
-        <div className="flex gap-6 text-sm text-gray-500 dark:text-gray-400">
-          <Link href="/" className="hover:text-gray-900 dark:hover:text-white transition-colors">Home</Link>
-          <Link href={module === "projects" ? "/blog" : "/projects"} className="hover:text-gray-900 dark:hover:text-white transition-colors">
-            {module === "projects" ? "Insights" : "Projects"}
+      <header className="site-navigation">
+        <nav className="min-h-[90px] gap-4 px-[6vw] flex flex-wrap items-center justify-between max-w-[1200px] mx-auto py-4">
+          <Link href="/" aria-label="S3O Labs home" className="inline-flex shrink-0 rounded-xl">
+            <BrandLogo variant="wordmark" decorative priority />
           </Link>
-        </div>
-      </nav>
+          <div className="flex gap-6 text-sm text-gray-300">
+            <Link href="/" className="hover:text-white transition-colors">Home</Link>
+            <Link href={module === "projects" ? "/blog" : "/projects"} className="hover:text-white transition-colors">
+              {module === "projects" ? "Insights" : "Projects"}
+            </Link>
+          </div>
+        </nav>
+      </header>
       <section className="py-20 px-[8vw] pb-14 max-md:py-12 max-md:px-[6vw] max-w-[1200px] mx-auto">
         <span className="text-[#4f46e5] text-xs tracking-widest uppercase font-medium">
           {module === "projects" ? "SELECTED WORK" : "IDEAS & PERSPECTIVES"}
         </span>
         <h1 className="font-[var(--font-space)] text-[clamp(36px,5vw,56px)] font-semibold leading-tight tracking-tight mt-4 mb-4 text-gray-900 dark:text-white">
-          {module === "projects" ? "Built with purpose." : "Thinking forward."}
+          {intro?.title || (module === "projects" ? "Projects" : "Blog")}
         </h1>
         <p className="text-gray-500 dark:text-gray-400 leading-relaxed max-w-[530px] text-lg">
-          {module === "projects"
-            ? "Explore the products and experiences we bring to life."
-            : "Stories, lessons and ideas from our work in technology."}
+          {intro?.description}
         </p>
       </section>
       <section className="px-[8vw] pb-24 max-md:px-[6vw] max-w-[1200px] mx-auto">
@@ -123,12 +126,7 @@ export default async function PortfolioListing({
           </nav>
         )}
       </section>
-      <footer className="py-8 px-[6vw] flex justify-between border-t border-gray-100 dark:border-gray-700 text-gray-400 text-xs max-w-[1200px] mx-auto">
-        <Link href="/" className="font-[family-name:var(--font-space)] font-bold tracking-[.18em] text-sm text-gray-900 dark:text-white">
-          {site?.brand || "S3O Labs"}
-        </Link>
-        <span>{site?.footer}</span>
-      </footer>
+      <Footer site={site}/>
     </main>
   );
 }

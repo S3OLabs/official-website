@@ -35,11 +35,6 @@ const COLOR_MAP: Record<string, string> = {
   flutter: '#0ea5e9',
 };
 
-const DEFAULT_TECHS = [
-  'React', 'Next.js', 'Node.js', 'TypeScript', 'PostgreSQL', 'Docker', 'AWS',
-  'Python', 'Kubernetes', 'GraphQL', 'MongoDB', 'Redis', 'Tailwind CSS', 'Flutter',
-];
-
 function TechRow({ names, reverse, hidden }: { names: string[]; reverse?: boolean; hidden?: boolean }) {
   // Enough copies per half that the loop never runs out on very wide screens.
   const copies = Math.max(1, Math.ceil(18 / names.length));
@@ -70,17 +65,18 @@ function TechRow({ names, reverse, hidden }: { names: string[]; reverse?: boolea
 }
 
 export function TechStack({ section }: { section?: Section }) {
-  if (section?.visible === false) return null;
+  if (!section?.visible || !section.cards.length) return null;
 
-  const names = section?.cards?.length ? section.cards.map((card) => card.title) : DEFAULT_TECHS;
+  const names = section.cards.map(card=>card.title).filter(Boolean);
+  if (!names.length) return null;
 
   return (
     <section className="overflow-hidden bg-white pb-24 transition-colors dark:bg-gray-900 md:pb-32">
       <div className="px-6 md:px-10">
         <SectionHeader
           eyebrow="Tech stack"
-          title={section?.title || 'Our Technology Stack'}
-          description={section?.description || 'Technologies we use to build world-class software'}
+          title={section.title}
+          description={section.description}
           align="center"
         />
       </div>

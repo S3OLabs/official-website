@@ -15,17 +15,19 @@ export type Section = Card & {
   module?: string;
   visible: boolean;
   cards: Card[];
-};
-export type MotionSettings = {
-  speed: number;
-  intensity: number;
-  autoplay: boolean;
+  videos?: string[];
+  autoplay?: boolean;
+  secondaryButton?: string;
+  secondaryHref?: string;
 };
 export type SiteContent = {
+  contentVersion?: number;
   brand: string;
   footer: string;
   sections: Section[];
-  motion?: MotionSettings;
   contactEmail?: string;
+  contactPhone?: string;
+  contactAddress?: string;
+  responseTime?: string;
   social?: { twitter?: string; github?: string; linkedin?: string };
 };

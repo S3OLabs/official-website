@@ -37,6 +37,8 @@ export type CollectionRecord = {
   title?: string;
   excerpt?: string;
   content?: string;
+  shortDescription?: string;
+  fullDescription?: string;
   tags?: string[];
   createdAt?: string;
   publishedAt?: string;

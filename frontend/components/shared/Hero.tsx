@@ -5,7 +5,6 @@ import { ScrollReveal } from './ScrollReveal';
 import { CountUp } from './CountUp';
 import type { Section } from '@/types/content';
 
-const VIDEOS = ['/videos/hero-bg.mp4', '/videos/hero-bg-2.mp4', '/videos/hero-bg-3.mp4'];
 const FADE_MS = 500;
 
 export type HeroStat = { end: number; suffix: string; label: string };
@@ -23,20 +22,23 @@ export function Hero({
   section: Section;
   stats: HeroStat[];
 }) {
+  const videos = (section.videos || []).filter(Boolean);
   const videoRef = useRef<HTMLVideoElement>(null);
   const fillRef = useRef<HTMLSpanElement>(null);
   const timer = useRef<number | undefined>(undefined);
   const [index, setIndex] = useState(0);
   const [visible, setVisible] = useState(false);
   const [started, setStarted] = useState(false);
+  const source = videos.length ? videos[index % videos.length] : "";
 
   useEffect(() => {
     const el = videoRef.current;
     if (!el) return;
-    el.src = VIDEOS[index];
+    if (!source || section.autoplay === false || window.matchMedia("(prefers-reduced-motion: reduce)").matches) { el.pause(); setStarted(false); setVisible(false); return; }
+    el.src = source;
     el.load();
     el.play().catch(() => {});
-  }, [index]);
+  }, [source, section.autoplay]);
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
@@ -60,7 +62,7 @@ export function Hero({
     <section className="bg-white px-3 pb-2 pt-3 transition-colors dark:bg-gray-900 sm:px-4 sm:pt-4 lg:px-6">
       <div className="hero-frame relative isolate flex flex-col overflow-clip rounded-[28px] bg-[#050816] shadow-[0_50px_100px_-40px_rgba(15,23,42,0.6)] ring-1 ring-slate-900/10 dark:ring-white/10 lg:rounded-[36px]">
         <img
-          src={section.image || '/images/hero-team.jpg'}
+          src={section.image}
           alt=""
           aria-hidden
           className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 ${started ? 'opacity-0' : 'opacity-100'}`}
@@ -76,7 +78,7 @@ export function Hero({
             setVisible(true);
             setStarted(true);
           }}
-          onEnded={() => goTo((index + 1) % VIDEOS.length)}
+          onEnded={() => goTo((index + 1) % videos.length)}
           onTimeUpdate={onTimeUpdate}
           className={`hero-video-zoom absolute inset-0 h-full w-full object-cover transition-opacity ease-out ${visible ? 'opacity-100' : 'opacity-0'}`}
           style={{ transitionDuration: `${FADE_MS}ms` }}
@@ -111,21 +113,21 @@ export function Hero({
               </ScrollReveal>
               <ScrollReveal delay={500} duration={900}>
                 <div className="mt-10 flex flex-wrap items-center gap-4">
-                  <a
-                    href={section.href || '#contact'}
+                  {section.button && section.href && <a
+                    href={section.href}
                     className="group inline-flex items-center gap-3 rounded-full bg-white py-2 pl-7 pr-2 text-sm font-semibold text-slate-950 shadow-[0_12px_40px_-12px_rgba(255,255,255,0.45)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_18px_50px_-12px_rgba(165,180,252,0.75)]"
                   >
-                    {section.button || 'Start a project'}
+                    {section.button}
                     <span className="grid h-10 w-10 place-items-center rounded-full bg-indigo-600 text-white transition-all duration-300 group-hover:translate-x-0.5 group-hover:bg-indigo-500">
                       <ArrowRight size={16} />
                     </span>
-                  </a>
-                  <a
-                    href="#services"
+                  </a>}
+                  {section.secondaryButton && section.secondaryHref && <a
+                    href={section.secondaryHref}
                     className="inline-flex items-center rounded-full border border-white/20 bg-white/[0.06] px-7 py-[1.125rem] text-sm font-medium text-white backdrop-blur-md transition-colors duration-300 hover:border-white/40 hover:bg-white/[0.12]"
                   >
-                    Explore services
-                  </a>
+                    {section.secondaryButton}
+                  </a>}
                 </div>
               </ScrollReveal>
             </div>
@@ -133,7 +135,7 @@ export function Hero({
           </div>
         </div>
 
-        <div className="relative z-10 border-t border-white/10 bg-[#050816]/40 backdrop-blur-md">
+        {(stats.length > 0 || (videos.length > 0 && section.autoplay !== false)) && <div className="relative z-10 border-t border-white/10 bg-[#050816]/40 backdrop-blur-md">
           <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-6 py-6 sm:px-8 md:px-10 lg:flex-row lg:items-center lg:justify-between">
             <ul className="grid grid-cols-2 gap-y-5 sm:grid-cols-4">
               {stats.map((s, i) => (
@@ -149,13 +151,13 @@ export function Hero({
               ))}
             </ul>
 
-            <div className="flex items-center gap-4">
+            {videos.length > 0 && section.autoplay !== false && <div className="flex items-center gap-4">
               <span className="text-[11px] font-medium tabular-nums text-white/75">
                 {String(index + 1).padStart(2, '0')}
-                <span className="text-white/30"> / {String(VIDEOS.length).padStart(2, '0')}</span>
+                <span className="text-white/30"> / {String(videos.length).padStart(2, '0')}</span>
               </span>
               <div className="flex items-center gap-2">
-                {VIDEOS.map((src, i) => (
+                {videos.map((src, i) => (
                   <button
                     key={src}
                     type="button"
@@ -178,9 +180,9 @@ export function Hero({
                   </button>
                 ))}
               </div>
-            </div>
+            </div>}
           </div>
-        </div>
+        </div>}
       </div>
     </section>
   );

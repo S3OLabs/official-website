@@ -2,40 +2,45 @@
 
 Next.js frontend and NestJS / Prisma / PostgreSQL backend for the S3O Labs website and content manager.
 
-## Animated hero
+**Strategy to Software. Solution to Outcome**
 
-The default hero uses a lazy-loaded Three.js ribbon sculpture with breathing ribbon shapes, moving studio highlights, two satellite orbits with light trails, and a drifting particle halo. Desktop visitors can drag the sculpture to rotate it; pointer movement adds depth to the floating glass cards. The cards shimmer gently and the sculpture responds to scrolling. A CSS sculpture remains available when WebGL 2 is unavailable.
+## Official logos
 
-The homepage also has staggered section and card reveals, pointer-controlled card tilt and highlights, floating 3D layers in About, a scroll progress line and a sticky header. The motion button pauses the homepage effects and remembers that preference on the device. Reduced-motion settings are respected; continuous effects stop offscreen or when the tab is hidden, and touch devices skip pointer tilt and hero parallax. Content remains visible without JavaScript. All copy, cards and images still use the CMS.
+The supplied PNG originals are preserved in `frontend/assets/brand`. The icon is used for browser/device icons and the admin sidebar, the text logo is used in public navigation and the admin workspace, and the combined logo is used in footers and authentication screens. `BrandLogo` shares their sizing and accessible labels while preserving the images' original transparency across light and dark themes.
 
-Hero text and cards still come from the CMS. Setting a Hero image replaces the sculpture; clear the image to restore the animation. Additional cards beyond the first three appear below the hero instead of overlapping.
+Run `npm.cmd run brand:prepare` after replacing the originals to regenerate the trimmed WebP files in `frontend/public/brand` and the favicon, app icon and Apple touch icon in `frontend/app`. This only trims transparent margins and resizes the supplied artwork.
 
-Run `node frontend/tests/integration/hero-animation.cjs` to verify WebGL rendering, drag interaction, pointer response, pause/resume, mobile sizing, reduced motion and fallback behaviour using the same browser setup described below.
+## Managed website content
 
-Run `node frontend/tests/integration/home-motion.cjs` for scroll reveals, 3D card interaction, deep links, pause persistence, reduced motion and no-JavaScript checks. Set `MOTION_TEST_URL` to check a temporary sharing URL.
+Public business content is stored in PostgreSQL and edited through the admin panel. See [content management](docs/content-management.md) for the editor-to-website map, safe database upgrade and integration checks.
 
-Testimonials move continuously from right to left. Hover pauses the row; keyboard focus or touch switches it to manual horizontal browsing. The global motion control, offscreen visibility and reduced-motion settings also pause automatic movement. Empty and single-item sections do not loop. Run `node frontend/tests/integration/testimonials-motion.cjs` to check direction, the loop seam, pause behaviour and mobile browsing.
-
-Technology cards use the same continuous right-to-left row, with all CMS cards inline. Desktop shows three at a time, tablet shows two, and mobile shows one with a preview of the next. Hover pauses movement; touch and keyboard focus allow manual browsing.
+The Hero uses configurable background videos and a poster image. Hero card editors and inactive sculpture/motion settings have been removed. Page content, service records, shared contact details and social links use their admin values; empty areas never load sample records.
 
 ## Super Admin workspace
 
-Open http://localhost:3000/admin and sign in using the existing local administrator account. Local credentials are stored in the ignored `admin-credentials.local.txt` file.
+All admin screens share the S3O Labs navy and violet theme, including dialogs and content editors. The header and footer stay in place while the main content scrolls independently. Sidebar navigation remains scrollable with its scrollbar hidden. The dashboard's content chart uses the existing homepage section/card counts.
+
+Admin navigation keeps the sidebar, header and footer mounted and preserves the sidebar's scroll position. Only the main view resets when the selected page changes. Run `node frontend/tests/integration/admin-navigation.cjs` to check navigation, browser history, mobile menus and unsaved-change handling without publishing edits. The check uses the saved local credentials, or `ADMIN_TEST_EMAIL` and `ADMIN_TEST_PASSWORD` when provided.
+
+Open http://localhost:4001/admin and sign in using the existing local administrator account. Initial local credentials are stored in the ignored `admin-credentials.local.txt` file. After changing credentials in Profile, use the new values; the initial credentials file is not automatically rewritten.
+
+Public registration is disabled, and only active superadmin accounts can sign in. Open **Profile** in the sidebar or select your account in the top bar to change your sign-in email or password. Both actions require your current password. Email changes sign out other sessions; password changes sign out all sessions and invalidate existing recovery tokens. Setup preserves the existing superadmin even after their email changes.
 
 - Dashboard: real section, project, article and media counts, publishing status and recent activity.
-- Hero, About, Services, Tech Stack, Contact: dedicated section and card editors, image selection and visibility controls.
+- Hero, About, Tech Stack, FAQ, Contact and All Sections: editors tailored to the fields displayed in each website area. Hero includes videos, autoplay and company figures.
 - Testimonials: client names, quotes, job titles, companies, optional ratings and photos, sample labels, ordering and section visibility.
-- All Sections: create, edit, reorder and remove homepage sections.
-- Projects and Blog: searchable, paginated tables with create/edit/delete, categories, tags or technologies, cover images and draft/published status.
+- All Sections: manage website areas, visibility, text and item order.
+- Services, Projects and Blog: searchable, paginated records with create/edit/delete, categories, cover images and draft/published status.
 - Uploads: upload JPEG, PNG or WebP images, select images in editors, copy URLs and delete unused files.
-- Site Settings: brand name and footer.
+- Site Settings: company name, footer text and social links. Contact manages the shared email, phone, address and response time.
+- Profile: update the superadmin email and password.
 - Activity Log: the latest 20 sign-in and content events.
 
-Homepage edits become public when **Publish changes** is selected. Project and article editors save individual records; only published records appear at `/projects`, `/blog`, their detail pages, and the homepage. Draft details return 404. Empty collections display an empty state.
+Homepage edits become public when **Publish changes** is selected. Service, project and article editors save individual records; only published records appear at `/projects`, `/blog`, their detail pages and relevant homepage areas. Draft details return 404. Empty collections display an empty state.
 
-There are **13 sidebar screens**, covering **10 distinct editable content areas**. Hero, About, Services, Tech Stack, Testimonials, Contact, Projects and Blog support create/read/update/delete. Uploads support upload/read/select/delete; files cannot be renamed or edited in place. Site Settings supports reading and updating the brand and footer. All Sections is a combined view of the six homepage areas, while Dashboard and Activity Log are read-only.
+Hero, About, Services, Tech Stack, Testimonials, Contact, Projects and Blog support create/read/update/delete. Uploads support upload/read/select/delete; files cannot be renamed or edited in place. Site Settings supports reading and updating the brand and footer. Profile manages the current superadmin's sign-in credentials. All Sections combines the homepage content areas, while Dashboard and Activity Log are read-only.
 
-User/role management, SEO metadata, navigation labels, theme colours, animation settings, traffic analytics and a contact-message inbox are not currently editable through this dashboard. Contact manages the homepage section's content and links.
+Public account creation and user/role management are unavailable. Contact manages the homepage section's content and links; Messages lists contact-form submissions.
 
 ## Sample content
 
@@ -82,7 +87,7 @@ docker compose run --rm --no-deps backend npx prisma migrate deploy
 
 Do not run the baseline command on a fresh database.
 
-Frontend: http://localhost:3000  
+Frontend: http://localhost:4001  
 API: http://localhost:4000/api/v1  
 Swagger: http://localhost:4000/docs
 
@@ -129,6 +134,10 @@ try {
 Results are saved to `$env:TEMP/s3olabs-crud-audit-results.json`. The audit removes its temporary records and confirms that the original homepage and record counts are restored. Run `dashboard-ui.cjs` and `testimonials-ui.cjs` separately to verify dashboard interactions at desktop and mobile sizes.
 
 ## Authentication
+
+The sign-in page uses a dark violet split layout: email and password on the left, with the official S3O Labs icon and slogan on the right. The icon rotates 360 degrees around its central vertical axis every 12 seconds. Visitors can pause it; it also stops offscreen, in a hidden tab, or when reduced motion is requested. The panels stack on smaller screens. The larger icon asset is regenerated by `npm.cmd run brand:prepare`.
+
+Run `npm.cmd run test:profile` against the local running apps to verify superadmin-only access, disabled registration and user management, email/password updates, current-password checks, CSRF/origin validation, rate limits and session revocation. It uses disposable test accounts and preserves the real administrator and website content. `node frontend/tests/integration/profile-ui.cjs` checks the corresponding browser flows using the Edge/Playwright setup above.
 
 The running implementation uses Argon2id passwords, HTTP-only SameSite cookies, server-side expiring/revocable sessions, database role checks, origin validation and CSRF checks for mutations. JWT refresh-token rotation, MFA and the remaining enterprise authentication requirements are not implemented.
 

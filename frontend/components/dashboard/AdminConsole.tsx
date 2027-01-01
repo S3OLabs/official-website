@@ -1,7 +1,7 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSelectedLayoutSegment } from "next/navigation";
 import {
   Alert,
   Avatar,
@@ -14,17 +14,14 @@ import {
   DialogTitle,
   FormControlLabel,
   IconButton,
-  Slider,
   Switch,
   TextField,
   ThemeProvider,
-  createTheme,
 } from "@mui/material";
 import {
   Activity,
   ArrowUpRight,
   BarChart3,
-  Box,
   BriefcaseBusiness,
   ChevronRight,
   Code2,
@@ -52,7 +49,6 @@ import {
   UserRound,
   Users,
   HelpCircle,
-  Wand2,
   X,
 } from "lucide-react";
 import {
@@ -62,8 +58,12 @@ import {
   type MediaAsset,
 } from "@/services/cmsApi";
 import { useUi } from "@/contexts/UiProvider";
-import type { MotionSettings, SiteContent } from "@/types/content";
+import type { SiteContent } from "@/types/content";
 import CollectionManager from "./CollectionManager";
+import { BrandLogo } from '@/components/shared/BrandLogo';
+import Profile from './Profile';
+import ContentDistribution from './ContentDistribution';
+import { adminTheme as theme } from './adminTheme';
 import { ImagePicker } from "./MediaLibrary";
 import SiteEditor from "./SiteEditor";
 import { MediaLibrary } from "./MediaLibrary";
@@ -73,31 +73,6 @@ import {
   activityLabel,
 } from "./ContentOverview";
 import "@/app/admin/admin.css";
-const theme = createTheme({
-  palette: {
-    mode: "dark",
-    primary: { main: "#3b82f6", contrastText: "#0f1219" },
-    secondary: { main: "#60a5fa" },
-    background: { default: "#0f1219", paper: "#161b26" },
-    text: { primary: "#f1f3f8", secondary: "#94a3b8" },
-    divider: "#252d3b",
-    success: { main: "#34d399" },
-    error: { main: "#f87171" },
-  },
-  typography: {
-    fontFamily: "var(--font-dm), sans-serif",
-    button: { textTransform: "none", fontWeight: 600 },
-  },
-  shape: { borderRadius: 8 },
-  components: {
-    MuiTextField: { defaultProps: { size: "small" } },
-    MuiButton: { defaultProps: { disableElevation: true } },
-    MuiOutlinedInput: {
-      styleOverrides: { root: { backgroundColor: "#111827" } },
-    },
-    MuiDialog: { styleOverrides: { paper: { backgroundImage: "none" } } },
-  },
-});
 const navigation = [
   {
     id: "dashboard",
@@ -117,11 +92,10 @@ const navigation = [
   { id: "contact", label: "Contact", icon: Mail },
   { id: "content", label: "All Sections", icon: Layers },
   { id: "media", label: "Uploads", icon: ImageIcon, group: "Manage" },
-  { id: "users", label: "Users", icon: Users },
+  { id: "profile", label: "Profile", icon: UserRound },
   { id: "analytics", label: "Analytics", icon: BarChart3 },
   { id: "contacts", label: "Messages", icon: Inbox },
   { id: "settings", label: "Site Settings", icon: Settings },
-  { id: "motion", label: "Animation", icon: Wand2 },
   { id: "activity", label: "Activity Log", icon: Activity },
 ];
 const descriptions: Record<string, string> = {
@@ -139,23 +113,18 @@ const descriptions: Record<string, string> = {
   content: "Manage every section of your homepage.",
   media: "One home for all your website images.",
   settings: "Manage your brand and site identity.",
-  motion: "Control how lively your website's animations feel.",
   activity: "The latest changes and account activity.",
-  users: "Manage accounts, roles and permissions.",
+  profile: "Manage your superadmin email and password.",
   analytics: "Website traffic, engagement and performance.",
   contacts: "Messages from your contact form.",
 };
-const DEFAULT_MOTION: MotionSettings = {
-  speed: 1,
-  intensity: 1,
-  autoplay: true,
-};
 export default function AdminConsole({
-  module = "dashboard",
+  children,
 }: {
-  module?: string;
+  children: ReactNode;
 }) {
   const router = useRouter();
+  const module = useSelectedLayoutSegment() ?? "dashboard";
   const { notify, confirm } = useUi();
   const [content, setContent] = useState<SiteContent | null>(null);
   const [csrf, setCsrf] = useState("");
@@ -186,6 +155,8 @@ export default function AdminConsole({
     let active = true;
     (async () => {
       setError("");
+      setDirty(false);
+      setContent(null);
       const me = await cmsApi<{ email: string; csrfToken: string }>("auth/me");
       const page = await cmsApi<{ seo: SiteContent; updatedAt: string }>(
         "admin/content",
@@ -202,7 +173,7 @@ export default function AdminConsole({
     return () => {
       active = false;
     };
-  }, [refresh]);
+  }, [module, refresh]);
   useEffect(() => {
     const handler = (e: BeforeUnloadEvent) => {
       if (dirty) {
@@ -233,7 +204,7 @@ export default function AdminConsole({
       }))
     )
       return;
-    router.push(id === "dashboard" ? "/admin" : "/admin/" + id);
+    router.push(id === "dashboard" ? "/admin" : "/admin/" + id, { scroll: false });
     setMobile(false);
   }
   async function publish() {
@@ -288,11 +259,11 @@ export default function AdminConsole({
           aria-label="Admin navigation"
         >
           <div className="cms-brand">
-            <span className="cms-brand-icon">
-              <Box size={23} />
-            </span>
+            <Link href="/" className="cms-brand-icon" aria-label="S3O Labs home">
+              <BrandLogo variant="icon" decorative priority />
+            </Link>
             <div>
-              S3O Labs<small>ADMIN WORKSPACE</small>
+              <BrandLogo variant="wordmark" priority /><small>ADMIN WORKSPACE</small>
             </div>
             <IconButton
               className="cms-mobile-close"
@@ -355,635 +326,441 @@ export default function AdminConsole({
                 View website
               </Link>
               <span className="cms-topbar-divider" />
-              <div>
-                <strong>{email.split("@")[0] || "Super Admin"}</strong>
-                <small>SUPER ADMIN</small>
-              </div>
-              <Avatar
-                sx={{
-                  width: 34,
-                  height: 34,
-                  bgcolor: "#1e3a5f",
-                  color: "#93c5fd",
-                  fontSize: 13,
-                }}
-              >
-                {email.slice(0, 2).toUpperCase() || "SA"}
-              </Avatar>
+              <button type="button" className="cms-profile-link" aria-label="Open profile" onClick={() => navigate('profile')}>
+                <div>
+                  <strong>{email.split("@")[0] || "Super Admin"}</strong>
+                  <small>SUPER ADMIN</small>
+                </div>
+                <Avatar
+                  sx={{
+                    width: 34,
+                    height: 34,
+                    bgcolor: "#241e50",
+                    color: "#c1baff",
+                    fontSize: 13,
+                  }}
+                >
+                  {email.slice(0, 2).toUpperCase() || "SA"}
+                </Avatar>
+              </button>
             </div>
           </header>
-          <main className="cms-main">
-            <div className="cms-page-heading">
-              <div>
-                <span className="cms-eyebrow">
-                  S3O Labs / {title.toUpperCase()}
-                </span>
-                <h1>{module === "dashboard" ? "Welcome back." : title}</h1>
-                <p>{descriptions[module]}</p>
-              </div>
-              {content &&
-              [
-                "hero",
-                "about",
-                "services",
-                "tech-stack",
-                "testimonials",
-                "faq",
-                "contact",
-                "content",
-                "settings",
-                "motion",
-              ].includes(module) ? (
-                <Button
-                  variant="contained"
-                  startIcon={<Save size={16} />}
-                  disabled={!dirty || busy}
-                  onClick={publish}
-                >
-                  {busy ? "Publishing…" : "Publish changes"}
-                </Button>
-              ) : (
-                <Button
-                  component={Link}
-                  href={
-                    module === "blog"
-                      ? "/blog"
-                      : module === "projects"
-                        ? "/projects"
-                        : "/"
-                  }
-                  target="_blank"
-                  variant="outlined"
-                  startIcon={<ExternalLink size={15} />}
-                >
-                  Preview website
-                </Button>
-              )}
-            </div>
-            {error && (
-              <Alert
-                severity="error"
-                sx={{ mb: 3 }}
-                action={
-                  <Button onClick={() => location.reload()}>Retry</Button>
-                }
-              >
-                {error}
-              </Alert>
-            )}
-            {!content && !error && (
-              <div className="cms-loading">
-                <CircularProgress />
-                <p>Loading your workspace…</p>
-              </div>
-            )}
-            {content && module === "dashboard" && (
-              <>
-                <div className="cms-stats">
-                  {[
-                    {
-                      label: "Website sections",
-                      value: content.sections.length,
-                      note:
-                        content.sections.filter((s) => s.visible).length +
-                        " visible on your website",
-                      icon: Layers,
-                      target: "content",
-                    },
-                    {
-                      label: "Projects",
-                      value: stats?.projects,
-                      note: "Portfolio entries",
-                      icon: FolderKanban,
-                      target: "projects",
-                    },
-                    {
-                      label: "Articles",
-                      value: stats?.blog,
-                      note: "Drafts and published posts",
-                      icon: FileText,
-                      target: "blog",
-                    },
-                    {
-                      label: "Uploaded images",
-                      value: stats?.media,
-                      note: "Available in your library",
-                      icon: ImageIcon,
-                      target: "media",
-                    },
-                  ].map((s) => (
-                    <button
-                      className="cms-stat"
-                      key={s.label}
-                      onClick={() => navigate(s.target)}
-                    >
-                      <div>
-                        <span>{s.label}</span>
-                        <s.icon size={19} />
-                      </div>
-                      <strong>{s.value ?? "—"}</strong>
-                      <small>{s.note}</small>
-                    </button>
-                  ))}
+          <main key={module} className="cms-main" id="admin-content" tabIndex={-1}>
+            <div className="cms-content">
+              {children}
+              {navigation.some((item) => item.id === module) && <>
+              <div className="cms-page-heading">
+                <div>
+                  <span className="cms-eyebrow">
+                    S3O Labs / {title.toUpperCase()}
+                  </span>
+                  <h1>{module === "dashboard" ? "Welcome back." : title}</h1>
+                  <p>{descriptions[module]}</p>
                 </div>
-                <div className="cms-overview-grid">
-                  <section className="cms-panel cms-quick-panel">
+                {content &&
+                [
+                  "hero",
+                  "about",
+                  "tech-stack",
+                  "testimonials",
+                  "faq",
+                  "contact",
+                  "content",
+                  "projects",
+                  "blog",
+                  "settings",
+                  "services",
+                ].includes(module) ? (
+                  <Button
+                    variant="contained"
+                    startIcon={<Save size={16} />}
+                    disabled={!dirty || busy}
+                    onClick={publish}
+                  >
+                    {busy ? "Publishing…" : "Publish changes"}
+                  </Button>
+                ) : (
+                  <Button
+                    component={Link}
+                    href={
+                      module === "blog"
+                        ? "/blog"
+                        : module === "projects"
+                          ? "/projects"
+                          : "/"
+                    }
+                    target="_blank"
+                    variant="outlined"
+                    startIcon={<ExternalLink size={15} />}
+                  >
+                    Preview website
+                  </Button>
+                )}
+              </div>
+              {error && (
+                <Alert
+                  severity="error"
+                  sx={{ mb: 3 }}
+                  action={
+                    <Button onClick={() => location.reload()}>Retry</Button>
+                  }
+                >
+                  {error}
+                </Alert>
+              )}
+              {!content && !error && (
+                <div className="cms-loading">
+                  <CircularProgress />
+                  <p>Loading your workspace…</p>
+                </div>
+              )}
+              {content && module === "dashboard" && (
+                <>
+                  <div className="cms-stats">
+                    {[
+                      {
+                        label: "Website sections",
+                        value: content.sections.length,
+                        note:
+                          content.sections.filter((s) => s.visible).length +
+                          " visible on your website",
+                        icon: Layers,
+                        target: "content",
+                      },
+                      {
+                        label: "Projects",
+                        value: stats?.projects,
+                        note: "Portfolio entries",
+                        icon: FolderKanban,
+                        target: "projects",
+                      },
+                      {
+                        label: "Articles",
+                        value: stats?.blog,
+                        note: "Drafts and published posts",
+                        icon: FileText,
+                        target: "blog",
+                      },
+                      {
+                        label: "Uploaded images",
+                        value: stats?.media,
+                        note: "Available in your library",
+                        icon: ImageIcon,
+                        target: "media",
+                      },
+                    ].map((s) => (
+                      <button
+                        className="cms-stat"
+                        key={s.label}
+                        onClick={() => navigate(s.target)}
+                      >
+                        <div>
+                          <span>{s.label}</span>
+                          <s.icon size={19} />
+                        </div>
+                        <strong>{s.value ?? "—"}</strong>
+                        <small>{s.note}</small>
+                      </button>
+                    ))}
+                  </div>
+                  <div className="cms-overview-grid">
+                    <div className="cms-overview-primary">
+                      <ContentDistribution sections={content.sections} />
+                      <section className="cms-panel cms-quick-panel">
+                        <div className="cms-toolbar">
+                          <div>
+                            <h2>Your website, at a glance</h2>
+                            <p>Everything you need to keep your content moving.</p>
+                          </div>
+                          <Globe size={21} />
+                        </div>
+                        <div className="cms-module-grid">
+                          {navigation
+                            .filter((n) =>
+                              [
+                                "hero",
+                                "about",
+                                "services",
+                                "projects",
+                                "blog",
+                                "tech-stack",
+                              ].includes(n.id),
+                            )
+                            .map((n) => (
+                              <button key={n.id} onClick={() => navigate(n.id)}>
+                                <span className="cms-module-icon">
+                                  <n.icon size={22} />
+                                </span>
+                                <strong>{n.label}</strong>
+                                <p>{descriptions[n.id]}</p>
+                                <span className="cms-module-action">
+                                  Manage content <ArrowUpRight size={15} />
+                                </span>
+                              </button>
+                            ))}
+                        </div>
+                      </section>
+                    </div>
+                    <div className="cms-overview-aside">
+                      <section className="cms-panel cms-publish-card">
+                        <span className="cms-circle-icon">
+                          <ShieldCheck size={25} />
+                        </span>
+                        <Chip
+                          size="small"
+                          label="Published"
+                          color="success"
+                          variant="outlined"
+                        />
+                        <h2>Your website is live</h2>
+                        <p>
+                          {updated
+                            ? "Last published " + formatDate(updated)
+                            : "Your saved content is available to visitors."}
+                        </p>
+                        <Button
+                          component={Link}
+                          href="/"
+                          target="_blank"
+                          variant="outlined"
+                          fullWidth
+                          endIcon={<ArrowUpRight size={16} />}
+                        >
+                          Visit website
+                        </Button>
+                      </section>
+                      <section className="cms-panel cms-activity-panel">
+                        <div className="cms-toolbar">
+                          <h2>Recent activity</h2>
+                          <IconButton
+                            aria-label="View all activity"
+                            onClick={() => navigate("activity")}
+                          >
+                            <ArrowUpRight size={17} />
+                          </IconButton>
+                        </div>
+                        <ActivityFeed logs={logs.slice(0, 4)} />
+                      </section>
+                    </div>
+                  </div>
+                  <section className="cms-panel">
                     <div className="cms-toolbar">
                       <div>
-                        <h2>Your website, at a glance</h2>
-                        <p>Everything you need to keep your content moving.</p>
+                        <h2>Homepage sections</h2>
+                        <p>Manage the structure of your live homepage.</p>
                       </div>
-                      <Globe size={21} />
+                      <Button onClick={() => navigate("content")}>
+                        Manage sections <ChevronRight size={15} />
+                      </Button>
                     </div>
-                    <div className="cms-module-grid">
-                      {navigation
-                        .filter((n) =>
-                          [
-                            "hero",
-                            "about",
-                            "services",
-                            "projects",
-                            "blog",
-                            "tech-stack",
-                          ].includes(n.id),
-                        )
-                        .map((n) => (
-                          <button key={n.id} onClick={() => navigate(n.id)}>
-                            <span className="cms-module-icon">
-                              <n.icon size={22} />
-                            </span>
-                            <strong>{n.label}</strong>
-                            <p>{descriptions[n.id]}</p>
-                            <span className="cms-module-action">
-                              Manage content <ArrowUpRight size={15} />
-                            </span>
-                          </button>
-                        ))}
+                    <div className="cms-table-wrap">
+                      <table className="cms-table">
+                        <thead>
+                          <tr>
+                            <th>Section</th>
+                            <th>Layout</th>
+                            <th>Cards</th>
+                            <th>Status</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {content.sections.map((s) => (
+                            <tr key={s.id}>
+                              <td>{s.title}</td>
+                              <td>{s.type}</td>
+                              <td>{s.cards.length}</td>
+                              <td>
+                                <Chip
+                                  size="small"
+                                  label={s.visible ? "Visible" : "Hidden"}
+                                  variant="outlined"
+                                  color={s.visible ? "success" : "default"}
+                                />
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
                     </div>
                   </section>
-                  <div className="cms-overview-aside">
-                    <section className="cms-panel cms-publish-card">
-                      <span className="cms-circle-icon">
-                        <ShieldCheck size={25} />
-                      </span>
-                      <Chip
-                        size="small"
-                        label="Published"
-                        color="success"
-                        variant="outlined"
-                      />
-                      <h2>Your website is live</h2>
+                </>
+              )}
+              {content &&
+                [
+                  "hero",
+                  "about",
+                  "tech-stack",
+                  "testimonials",
+                  "faq",
+                  "contact",
+                  "content",
+                ].includes(module) && (
+                  <SiteEditor
+                    module={module}
+                    content={content}
+                    change={change}
+                    csrf={csrf}
+                    busy={busy}
+                    save={publish}
+                    dirty={dirty}
+                  />
+                )}
+              {content && module === 'contact' && <section className="cms-panel"><div className="cms-toolbar"><div><h2>Contact details</h2><p>Used by the contact section and footer. Empty details are hidden.</p></div></div><div className="cms-form">{([
+                ['contactEmail','Contact email'],['contactPhone','Phone number'],['contactAddress','Office address'],['responseTime','Response time']
+              ] as const).map(([field,label])=><TextField key={field} label={label} value={content[field] || ''} type={field === 'contactEmail'?'email':'text'} onChange={e=>change(content=>{content[field]=e.target.value;})} fullWidth disabled={busy}/>)}</div></section>}
+              {content && (module === "projects" || module === "blog" || module === "services") && (
+                <>
+                <CollectionManager module={module} csrf={csrf} />
+                <details className="cms-panel cms-introduction-editor"><summary>Page introduction</summary><SiteEditor module={module} content={content} change={change} csrf={csrf} busy={busy} save={publish} dirty={dirty}/></details>
+                </>
+              )}
+              {content && module === "media" && (
+                <section className="cms-panel">
+                  <MediaLibrary csrf={csrf} />
+                </section>
+              )}
+              {content && module === "settings" && (
+                <div className="cms-settings-grid">
+                <section className="cms-panel cms-settings">
+                  <div className="cms-toolbar">
+                    <div>
+                      <h2>Site identity</h2>
                       <p>
-                        {updated
-                          ? "Last published " + formatDate(updated)
-                          : "Your saved content is available to visitors."}
+                        Your brand name and footer appear across the public
+                        website.
                       </p>
-                      <Button
-                        component={Link}
-                        href="/"
-                        target="_blank"
-                        variant="outlined"
-                        fullWidth
-                        endIcon={<ArrowUpRight size={16} />}
-                      >
-                        Visit website
-                      </Button>
-                    </section>
-                    <section className="cms-panel">
-                      <div className="cms-toolbar">
-                        <h2>Recent activity</h2>
-                        <IconButton
-                          aria-label="View all activity"
-                          onClick={() => navigate("activity")}
-                        >
-                          <ArrowUpRight size={17} />
-                        </IconButton>
-                      </div>
-                      <ActivityFeed logs={logs.slice(0, 4)} />
-                    </section>
+                    </div>
+                    <Sparkles size={22} />
                   </div>
+                  <div className="cms-form">
+                    <TextField
+                      label="Brand name"
+                      value={content.brand}
+                      onChange={(e) =>
+                        change((c) => {
+                          c.brand = e.target.value;
+                        })
+                      }
+                      disabled={busy}
+                    />
+                    <TextField
+                      label="Footer text"
+                      value={content.footer}
+                      onChange={(e) =>
+                        change((c) => {
+                          c.footer = e.target.value;
+                        })
+                      }
+                      multiline
+                      minRows={2}
+                      disabled={busy}
+                    />
+                  </div>
+                </section>
+                <section className="cms-panel cms-settings">
+                  <div className="cms-toolbar">
+                    <div>
+                      <h2>Social links</h2>
+                      <p>Add your social profiles to the website footer.</p>
+                    </div>
+                    <Link2 size={22} />
+                  </div>
+                  <div className="cms-form">
+                    <TextField
+                      label="Twitter / X"
+                      value={content.social?.twitter || ""}
+                      onChange={(e) =>
+                        change((c) => {
+                          c.social = { ...c.social, twitter: e.target.value };
+                        })
+                      }
+                      placeholder="https://twitter.com/yourhandle"
+                      disabled={busy}
+                    />
+                    <TextField
+                      label="GitHub"
+                      value={content.social?.github || ""}
+                      onChange={(e) =>
+                        change((c) => {
+                          c.social = { ...c.social, github: e.target.value };
+                        })
+                      }
+                      placeholder="https://github.com/yourhandle"
+                      disabled={busy}
+                    />
+                    <TextField
+                      label="LinkedIn"
+                      value={content.social?.linkedin || ""}
+                      onChange={(e) =>
+                        change((c) => {
+                          c.social = { ...c.social, linkedin: e.target.value };
+                        })
+                      }
+                      placeholder="https://linkedin.com/in/yourhandle"
+                      disabled={busy}
+                    />
+                    <div className="cms-save-bar">
+                      <span>
+                        {dirty ? "Unpublished changes" : "All changes published"}
+                      </span>
+                      <Button
+                        variant="contained"
+                        disabled={busy || !dirty}
+                        onClick={publish}
+                      >
+                        Publish changes
+                      </Button>
+                    </div>
+                  </div>
+                </section>
                 </div>
+              )}
+              {content && module === "profile" && (
+                <Profile csrf={csrf} onEmailChange={setEmail} />
+              )}
+              {content && module === "analytics" && (
+                <AnalyticsPanel />
+              )}
+              {content && module === "contacts" && (
+                <ContactsPanel />
+              )}
+              {content && module === "team" && (
+                <TeamPanel csrf={csrf} />
+              )}
+              {content && module === "activity" && (
                 <section className="cms-panel">
                   <div className="cms-toolbar">
                     <div>
-                      <h2>Homepage sections</h2>
-                      <p>Manage the structure of your live homepage.</p>
+                      <h2>Activity log</h2>
+                      <p>The 20 most recent account and content events.</p>
                     </div>
-                    <Button onClick={() => navigate("content")}>
-                      Manage sections <ChevronRight size={15} />
+                    <Button
+                      onClick={() =>
+                        refresh().catch((e) => notify(e.message, "error"))
+                      }
+                    >
+                      Refresh
                     </Button>
                   </div>
-                  <div className="cms-table-wrap">
-                    <table className="cms-table">
-                      <thead>
-                        <tr>
-                          <th>Section</th>
-                          <th>Layout</th>
-                          <th>Cards</th>
-                          <th>Status</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {content.sections.map((s) => (
-                          <tr key={s.id}>
-                            <td>{s.title}</td>
-                            <td>{s.type}</td>
-                            <td>{s.cards.length}</td>
-                            <td>
-                              <Chip
-                                size="small"
-                                label={s.visible ? "Visible" : "Hidden"}
-                                variant="outlined"
-                                color={s.visible ? "success" : "default"}
-                              />
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                  <ActivityFeed logs={logs} />
                 </section>
-              </>
-            )}
-            {content &&
-              [
-                "hero",
-                "about",
-                "services",
-                "tech-stack",
-                "testimonials",
-                "faq",
-                "contact",
-                "content",
-              ].includes(module) && (
-                <SiteEditor
-                  module={module}
-                  content={content}
-                  change={change}
-                  csrf={csrf}
-                  busy={busy}
-                  save={publish}
-                  dirty={dirty}
-                />
               )}
-            {content && (module === "projects" || module === "blog" || module === "services") && (
-              <CollectionManager module={module} csrf={csrf} />
-            )}
-            {content && module === "media" && (
-              <section className="cms-panel">
-                <MediaLibrary csrf={csrf} />
-              </section>
-            )}
-            {content && module === "settings" && (
-              <>
-              <section className="cms-panel cms-settings">
-                <div className="cms-toolbar">
-                  <div>
-                    <h2>Site identity</h2>
-                    <p>
-                      Your brand name and footer appear across the public
-                      website.
-                    </p>
-                  </div>
-                  <Sparkles size={22} />
-                </div>
-                <div className="cms-form">
-                  <TextField
-                    label="Brand name"
-                    value={content.brand}
-                    onChange={(e) =>
-                      change((c) => {
-                        c.brand = e.target.value;
-                      })
-                    }
-                    disabled={busy}
-                  />
-                  <TextField
-                    label="Footer text"
-                    value={content.footer}
-                    onChange={(e) =>
-                      change((c) => {
-                        c.footer = e.target.value;
-                      })
-                    }
-                    multiline
-                    minRows={2}
-                    disabled={busy}
-                  />
-                  <TextField
-                    label="Contact email"
-                    type="email"
-                    value={content.contactEmail || ""}
-                    onChange={(e) =>
-                      change((c) => {
-                        c.contactEmail = e.target.value;
-                      })
-                    }
-                    disabled={busy}
-                    helperText="Displayed in your footer and contact section"
-                  />
-                </div>
-              </section>
-              <section className="cms-panel cms-settings">
-                <div className="cms-toolbar">
-                  <div>
-                    <h2>Social links</h2>
-                    <p>Add your social profiles to the website footer.</p>
-                  </div>
-                  <Link2 size={22} />
-                </div>
-                <div className="cms-form">
-                  <TextField
-                    label="Twitter / X"
-                    value={content.social?.twitter || ""}
-                    onChange={(e) =>
-                      change((c) => {
-                        c.social = { ...c.social, twitter: e.target.value };
-                      })
-                    }
-                    placeholder="https://twitter.com/yourhandle"
-                    disabled={busy}
-                  />
-                  <TextField
-                    label="GitHub"
-                    value={content.social?.github || ""}
-                    onChange={(e) =>
-                      change((c) => {
-                        c.social = { ...c.social, github: e.target.value };
-                      })
-                    }
-                    placeholder="https://github.com/yourhandle"
-                    disabled={busy}
-                  />
-                  <TextField
-                    label="LinkedIn"
-                    value={content.social?.linkedin || ""}
-                    onChange={(e) =>
-                      change((c) => {
-                        c.social = { ...c.social, linkedin: e.target.value };
-                      })
-                    }
-                    placeholder="https://linkedin.com/in/yourhandle"
-                    disabled={busy}
-                  />
-                  <div className="cms-save-bar">
-                    <span>
-                      {dirty ? "Unpublished changes" : "All changes published"}
-                    </span>
-                    <Button
-                      variant="contained"
-                      disabled={busy || !dirty}
-                      onClick={publish}
-                    >
-                      Publish changes
-                    </Button>
-                  </div>
-                </div>
-              </section>
-              </>
-            )}
-            {content && module === "motion" && (
-              <section className="cms-panel cms-settings">
-                <div className="cms-toolbar">
-                  <div>
-                    <h2>Animation controls</h2>
-                    <p>
-                      Tune how fast and how strongly every animated element on
-                      your website moves — the hero sculpture, floating
-                      cards, scroll reveals, card tilt, and the testimonials
-                      and technology rows.
-                    </p>
-                  </div>
-                  <Wand2 size={22} />
-                </div>
-                <div className="cms-form">
-                  <div>
-                    <FormControlLabel
-                      control={
-                        <Switch
-                          checked={
-                            (content.motion ?? DEFAULT_MOTION).autoplay
-                          }
-                          disabled={busy}
-                          onChange={(e) =>
-                            change((c) => {
-                              c.motion = {
-                                ...(c.motion ?? DEFAULT_MOTION),
-                                autoplay: e.target.checked,
-                              };
-                            })
-                          }
-                        />
-                      }
-                      label="Autoplay animations for new visitors"
-                    />
-                    <p className="text-[var(--muted)] leading-relaxed">
-                      Visitors can always pause or resume motion themselves;
-                      this only sets the default they see first.
-                    </p>
-                  </div>
-                  <div>
-                    <label>
-                      Speed —{" "}
-                      {(content.motion ?? DEFAULT_MOTION).speed.toFixed(1)}x
-                    </label>
-                    <Slider
-                      value={(content.motion ?? DEFAULT_MOTION).speed}
-                      min={0.5}
-                      max={2}
-                      step={0.1}
-                      marks={[
-                        { value: 0.5, label: "Slower" },
-                        { value: 1, label: "Default" },
-                        { value: 2, label: "Faster" },
-                      ]}
-                      disabled={busy}
-                      onChange={(_, value) =>
-                        change((c) => {
-                          c.motion = {
-                            ...(c.motion ?? DEFAULT_MOTION),
-                            speed: Math.round((value as number) * 10) / 10,
-                          };
-                        })
-                      }
-                    />
-                  </div>
-                  <div>
-                    <label>
-                      Intensity —{" "}
-                      {(content.motion ?? DEFAULT_MOTION).intensity.toFixed(1)}
-                      x
-                    </label>
-                    <Slider
-                      value={(content.motion ?? DEFAULT_MOTION).intensity}
-                      min={0.5}
-                      max={2}
-                      step={0.1}
-                      marks={[
-                        { value: 0.5, label: "Subtle" },
-                        { value: 1, label: "Default" },
-                        { value: 2, label: "Dramatic" },
-                      ]}
-                      disabled={busy}
-                      onChange={(_, value) =>
-                        change((c) => {
-                          c.motion = {
-                            ...(c.motion ?? DEFAULT_MOTION),
-                            intensity: Math.round((value as number) * 10) / 10,
-                          };
-                        })
-                      }
-                    />
-                  </div>
-                  <div className="cms-save-bar">
-                    <span>
-                      {dirty ? "Unpublished changes" : "All changes published"}
-                    </span>
-                    <Button
-                      variant="contained"
-                      disabled={busy || !dirty}
-                      onClick={publish}
-                    >
-                      Publish changes
-                    </Button>
-                  </div>
-                </div>
-              </section>
-            )}
-            {content && module === "users" && (
-              <UsersPanel csrf={csrf} notify={notify} />
-            )}
-            {content && module === "analytics" && (
-              <AnalyticsPanel />
-            )}
-            {content && module === "contacts" && (
-              <ContactsPanel />
-            )}
-            {content && module === "team" && (
-              <TeamPanel csrf={csrf} />
-            )}
-            {content && module === "activity" && (
-              <section className="cms-panel">
-                <div className="cms-toolbar">
-                  <div>
-                    <h2>Activity log</h2>
-                    <p>The 20 most recent account and content events.</p>
-                  </div>
-                  <Button
-                    onClick={() =>
-                      refresh().catch((e) => notify(e.message, "error"))
-                    }
-                  >
-                    Refresh
-                  </Button>
-                </div>
-                <ActivityFeed logs={logs} />
-              </section>
-            )}
-            <div className="cms-footer">
-              <span>S3O Labs content workspace</span>
-              <span>
-                <ShieldCheck size={13} /> Super Admin access
-              </span>
+              </>}
             </div>
           </main>
+          <footer className="cms-footer">
+            <span>S3O Labs content workspace</span>
+            <span>
+              <ShieldCheck size={13} /> Super Admin access
+            </span>
+          </footer>
         </div>
       </div>
     </ThemeProvider>
   );
 }
-interface UserRecord { id: string; email: string; accountStatus: string; emailVerified: boolean; roles: string[]; createdAt: string; lastLoginAt: string | null; }
 interface AnalyticsSummary { totalUsers: number; totalProjects: number; totalBlogPosts: number; totalMedia: number; totalSessions: number; totalContacts: number; contentByStatus: { projects: Record<string, number>; blog: Record<string, number> }; recentActivity: Record<string, number>; }
 interface ContactRecord { id: string; name: string; email: string; message: string; createdAt: string; }
-
-function UsersPanel({ csrf, notify }: { csrf: string; notify: (msg: string, severity?: 'success' | 'error' | 'info' | 'warning') => void }) {
-  const [users, setUsers] = useState<UserRecord[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const data = await cmsApi<{ items: UserRecord[] }>('admin/users');
-      setUsers(data.items);
-    } catch (e) { setError((e as Error).message); } finally { setLoading(false); }
-  }, []);
-  useEffect(() => { load(); }, [load]);
-  async function changeStatus(id: string, status: string) {
-    try {
-      await cmsApi('admin/users/' + id + '/status', { method: 'PUT', body: JSON.stringify({ status }) }, csrf);
-      notify('Status updated.', 'success');
-      setUsers(u => u.map(x => x.id === id ? { ...x, accountStatus: status } : x));
-    } catch (e) { notify((e as Error).message, 'error'); }
-  }
-  async function toggleRole(id: string, role: string, has: boolean) {
-    try {
-      await cmsApi('admin/users/' + id + '/role', { method: 'PUT', body: JSON.stringify({ role, action: has ? 'remove' : 'add' }) }, csrf);
-      notify('Role updated.', 'success');
-      setUsers(u => u.map(x => x.id === id ? { ...x, roles: has ? x.roles.filter(r => r !== role) : [...x.roles, role] } : x));
-    } catch (e) { notify((e as Error).message, 'error'); }
-  }
-  async function deleteUser(id: string, email: string) {
-    if (!confirm(`Permanently delete ${email}? This cannot be undone.`)) return;
-    try {
-      await cmsApi('admin/users/' + id, { method: 'DELETE' }, csrf);
-      notify('User deleted.', 'success');
-      setUsers(u => u.filter(x => x.id !== id));
-    } catch (e) { notify((e as Error).message, 'error'); }
-  }
-  if (loading) return <div className="cms-loading"><CircularProgress /><p>Loading users…</p></div>;
-  if (error) return <Alert severity="error">{error}</Alert>;
-  const statusColors: Record<string, 'success' | 'error' | 'warning' | 'default'> = { ACTIVE: 'success', SUSPENDED: 'error', PENDING: 'warning' };
-  return (
-    <section className="cms-panel">
-      <div className="cms-toolbar">
-        <div><h2>All users</h2><p>{users.length} registered account{users.length !== 1 ? 's' : ''}</p></div>
-        <Button onClick={load}>Refresh</Button>
-      </div>
-      <div className="cms-table-wrap">
-        <table className="cms-table">
-          <thead><tr><th>Email</th><th>Status</th><th>Roles</th><th>Joined</th><th>Last login</th><th>Actions</th></tr></thead>
-          <tbody>
-            {users.map(u => (
-              <tr key={u.id}>
-                <td>{u.email}</td>
-                <td>
-                  <Chip size="small" label={u.accountStatus} variant="outlined"
-                    color={statusColors[u.accountStatus] || 'default'}
-                    onClick={() => changeStatus(u.id, u.accountStatus === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE')}
-                    sx={{ cursor: 'pointer' }}
-                  />
-                </td>
-                <td style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center' }}>
-                  {(u.roles?.length ? u.roles : ['USER']).map(r => (
-                    <Chip key={r} size="small" label={r} variant="outlined" color={r === 'SUPER_ADMIN' ? 'primary' : 'default'} />
-                  ))}
-                  {!u.roles?.includes('SUPER_ADMIN') && (
-                    <Chip size="small" label="+ Admin" variant="outlined" sx={{ opacity: 0.5, cursor: 'pointer' }}
-                      onClick={() => toggleRole(u.id, 'SUPER_ADMIN', false)}
-                    />
-                  )}
-                  {u.roles?.includes('SUPER_ADMIN') && (
-                    <Chip size="small" label="- Admin" variant="outlined" sx={{ opacity: 0.5, cursor: 'pointer' }}
-                      onClick={() => toggleRole(u.id, 'SUPER_ADMIN', true)}
-                    />
-                  )}
-                </td>
-                <td>{formatDate(u.createdAt)}</td>
-                <td>{u.lastLoginAt ? formatDate(u.lastLoginAt) : '—'}</td>
-                <td>
-                  <Chip size="small" label="Delete" variant="outlined" color="error"
-                    sx={{ cursor: 'pointer' }}
-                    onClick={() => deleteUser(u.id, u.email)}
-                  />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  );
-}
 
 function ContactsPanel() {
   const [contacts, setContacts] = useState<ContactRecord[]>([]);
@@ -1008,7 +785,7 @@ function ContactsPanel() {
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         {contacts.map(c => (
-          <div key={c.id} style={{ border: '1px solid var(--mui-palette-divider, #252d3b)', borderRadius: 8, padding: 16 }}>
+          <div key={c.id} style={{ border: '1px solid var(--mui-palette-divider, #26304e)', borderRadius: 8, padding: 16 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
               <div>
                 <strong style={{ fontSize: 14 }}>{c.name}</strong>
@@ -1072,7 +849,7 @@ function AnalyticsPanel() {
             {days.map(([date, count]) => (
               <div key={date} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
                 <span style={{ fontSize: 10, color: 'var(--mui-palette-text-secondary)' }}>{count}</span>
-                <div style={{ width: '100%', maxWidth: 32, background: '#3b82f6', borderRadius: 4, height: `${Math.max((count / maxViews) * 80, 4)}px` }} />
+                <div style={{ width: '100%', maxWidth: 32, background: '#6050e0', borderRadius: 4, height: `${Math.max((count / maxViews) * 80, 4)}px` }} />
                 <span style={{ fontSize: 9, color: 'var(--mui-palette-text-secondary)' }}>{date.slice(5)}</span>
               </div>
             ))}

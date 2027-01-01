@@ -5,7 +5,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { randomUUID } = require("node:crypto");
-const base = "http://localhost:3000",
+const base = "http://localhost:4001",
   api = base + "/api/v1";
 const results = [];
 async function check(name, fn) {

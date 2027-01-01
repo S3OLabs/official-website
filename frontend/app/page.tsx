@@ -14,10 +14,10 @@ async function fetchTeam(): Promise<TeamMember[]> {
 }
 
 export default async function HomePage() {
-  const [content, projects, blog, team] = await Promise.all([
+  const [content, projects, services, team] = await Promise.all([
     publicContent<SiteContent>('home'),
     publicContent<PageResult<CollectionRecord>>('projects'),
-    publicContent<PageResult<CollectionRecord>>('blog'),
+    publicContent<PageResult<CollectionRecord>>('services'),
     fetchTeam(),
   ]);
   if (!content)
@@ -31,7 +31,7 @@ export default async function HomePage() {
     <ManagedHome
       content={content}
       projects={projects.items.slice(0, 3)}
-      blog={blog.items.slice(0, 3)}
+      services={services.items}
       team={team}
     />
   );

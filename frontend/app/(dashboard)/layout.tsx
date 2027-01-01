@@ -1,2 +1,2 @@
-import { redirect } from 'next/navigation';
-export default function LegacyDashboardLayout() { redirect('/admin'); }
+import type { ReactNode } from 'react';
+export default function LegacyDashboardLayout({children}: {children: ReactNode}) { return children; }

@@ -1,5 +1,7 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { usePathname } from 'next/navigation';
+import { adminTheme } from '@/components/dashboard/adminTheme';
 import { ThemeProvider, createTheme, Snackbar, Alert, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions, Button } from '@mui/material';
 
 type Severity = 'success' | 'error' | 'info' | 'warning';
@@ -9,6 +11,7 @@ const Context = createContext<{notify:(message:string,severity?:Severity)=>void;
 export function useUi() { const value=useContext(Context); if(!value)throw Error('UiProvider is required'); return value; }
 
 export function UiProvider({children}:{children:React.ReactNode}) {
+  const pathname = usePathname();
   const [queue,setQueue]=useState<{id:number;message:string;severity:Severity}[]>([]);
   const sequence=useRef(0);
   const [question,setQuestion]=useState('');
@@ -50,7 +53,7 @@ export function UiProvider({children}:{children:React.ReactNode}) {
   const toast=queue[0];
 
   return (
-    <ThemeProvider theme={theme}>
+    <ThemeProvider theme={pathname?.startsWith('/admin') ? adminTheme : theme}>
       <Context.Provider value={{notify,confirm,darkMode,toggleDarkMode}}>
         {children}
         {mounted && (

@@ -29,7 +29,7 @@ import {
 } from "@/services/cmsApi";
 import { useUi } from "@/contexts/UiProvider";
 import { ImagePicker } from "./MediaLibrary";
-const empty = (projects: boolean): CollectionRecord => ({
+const empty = (projects: boolean, services: boolean): CollectionRecord => ({
   id: "",
   slug: "",
   status: "DRAFT",
@@ -37,7 +37,7 @@ const empty = (projects: boolean): CollectionRecord => ({
   image: "",
   ...(projects
     ? { name: "", overview: "", url: "", technologies: [] }
-    : { title: "", excerpt: "", content: "", tags: [] }),
+    : services ? { title: "", shortDescription: "", fullDescription: "" } : { title: "", excerpt: "", content: "", tags: [] }),
 });
 export default function CollectionManager({
   module,
@@ -47,7 +47,9 @@ export default function CollectionManager({
   csrf: string;
 }) {
   const projects = module === "projects";
-  const singular = projects ? "project" : "article";
+  const services = module === "services";
+  const singular = projects ? "project" : services ? "service" : "article";
+  const plural = projects ? "projects" : services ? "services" : "articles";
   const { notify, confirm } = useUi();
   const [data, setData] = useState<PageResult<CollectionRecord> | null>(null);
   const [page, setPage] = useState(1);
@@ -132,10 +134,7 @@ export default function CollectionManager({
     try {
       const body = {
         ...item,
-        [projects ? "technologies" : "tags"]: tags
-          .split(",")
-          .map((s) => s.trim())
-          .filter(Boolean),
+        ...(!services ? { [projects ? "technologies" : "tags"]: tags.split(",").map(s => s.trim()).filter(Boolean) } : {}),
       };
       await cmsApi(
         "admin/collections/" + module + (item.id ? "/" + item.id : ""),
@@ -187,26 +186,26 @@ export default function CollectionManager({
       <div className="cms-toolbar">
         <div>
           <h2>
-            {projects ? "All projects" : "All articles"}{" "}
+            {"All " + plural}{" "}
             <span className="cms-count">{data?.total ?? 0}</span>
           </h2>
           <p>
             {projects
               ? "Showcase your work, services and technology."
-              : "Write, organise and publish your insights."}
+              : services ? "Published services appear on the homepage and Services pages." : "Write, organise and publish your insights."}
           </p>
         </div>
         <Button
           variant="contained"
           startIcon={<Plus size={16} />}
-          onClick={() => edit(empty(projects))}
+          onClick={() => edit(empty(projects, services))}
         >
           Add {singular}
         </Button>
       </div>
       <TextField
         size="small"
-        placeholder={"Search " + (projects ? "projects" : "articles")}
+        placeholder={"Search " + plural}
         slotProps={{
           input: {
             startAdornment: <Search size={17} style={{ marginRight: 10 }} />,
@@ -231,9 +230,9 @@ export default function CollectionManager({
           <table className="cms-table">
             <thead>
               <tr>
-                <th>{projects ? "Project" : "Article"}</th>
+                <th>{projects ? "Project" : services ? "Service" : "Article"}</th>
                 <th>Category</th>
-                <th>{projects ? "Technology" : "Tags"}</th>
+                {!services && <th>{projects ? "Technology" : "Tags"}</th>}
                 <th>Status</th>
                 <th>Actions</th>
               </tr>
@@ -261,7 +260,7 @@ export default function CollectionManager({
                     </div>
                   </td>
                   <td>{record.category || "—"}</td>
-                  <td>
+                  {!services && <td>
                     <div className="cms-tags">
                       {(projects ? record.technologies : record.tags)
                         ?.slice(0, 3)
@@ -269,7 +268,7 @@ export default function CollectionManager({
                           <Chip key={t} label={t} size="small" />
                         ))}
                     </div>
-                  </td>
+                  </td>}
                   <td>
                     <Chip
                       label={
@@ -312,7 +311,7 @@ export default function CollectionManager({
             <h3>
               {search
                 ? "No matching records"
-                : "No " + (projects ? "projects" : "articles") + " yet"}
+                : "No " + plural + " yet"}
             </h3>
             <p>
               {search
@@ -341,7 +340,7 @@ export default function CollectionManager({
             <div className="cms-form">
               <TextField
                 autoFocus
-                label={projects ? "Project name" : "Article title"}
+                label={projects ? "Project name" : services ? "Service title" : "Article title"}
                 value={item?.name ?? item?.title ?? ""}
                 required
                 fullWidth
@@ -381,25 +380,25 @@ export default function CollectionManager({
                 />
               </div>
               <TextField
-                label={projects ? "Overview" : "Excerpt"}
-                value={item?.overview ?? item?.excerpt ?? ""}
+                label={projects ? "Overview" : services ? "Short description" : "Excerpt"}
+                value={item?.overview ?? item?.shortDescription ?? item?.excerpt ?? ""}
                 onChange={(e) =>
-                  field(projects ? "overview" : "excerpt", e.target.value)
+                  field(projects ? "overview" : services ? "shortDescription" : "excerpt", e.target.value)
                 }
                 multiline
                 minRows={3}
               />
               {!projects && (
                 <TextField
-                  label="Article content"
-                  value={item?.content || ""}
-                  onChange={(e) => field("content", e.target.value)}
+                  label={services ? "Full description" : "Article content"}
+                  value={(services ? item?.fullDescription : item?.content) || ""}
+                  onChange={(e) => field(services ? "fullDescription" : "content", e.target.value)}
                   multiline
                   minRows={8}
                   helperText="Plain text. Separate paragraphs with a blank line."
                 />
               )}
-              <TextField
+              {!services && <TextField
                 label={projects ? "Technologies" : "Tags"}
                 value={tags}
                 onChange={(e) => {
@@ -407,7 +406,7 @@ export default function CollectionManager({
                   setChanged(true);
                 }}
                 helperText="Separate items with commas."
-              />
+              />}
               {projects && (
                 <TextField
                   label="Project link"

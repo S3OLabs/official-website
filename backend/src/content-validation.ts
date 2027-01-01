@@ -20,22 +20,22 @@ export function validateSiteContent(body: unknown) {
     throw new BadRequestException("Invalid website content.");
   text(body.brand, 120, "Brand name");
   text(body.footer, 1000, "Footer");
-  if (body.motion !== undefined) {
-    if (!object(body.motion))
-      throw new BadRequestException("Invalid animation settings.");
-    const { speed, intensity, autoplay } = body.motion;
-    if (typeof speed !== "number" || speed < 0.5 || speed > 2)
-      throw new BadRequestException(
-        "Animation speed must be between 0.5 and 2.",
-      );
-    if (typeof intensity !== "number" || intensity < 0.5 || intensity > 2)
-      throw new BadRequestException(
-        "Animation intensity must be between 0.5 and 2.",
-      );
-    if (typeof autoplay !== "boolean")
-      throw new BadRequestException("Invalid autoplay setting.");
+  if (body.contentVersion !== undefined && (!Number.isInteger(body.contentVersion) || body.contentVersion < 1 || body.contentVersion > 100))
+    throw new BadRequestException('Invalid content version.');
+  for (const field of ['contactEmail', 'contactPhone', 'contactAddress', 'responseTime']) {
+    if (body[field] !== undefined) text(body[field], 500, field);
+  }
+  if (body.contactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.contactEmail))
+    throw new BadRequestException('Enter a valid contact email.');
+  if (body.social !== undefined) {
+    if (!object(body.social)) throw new BadRequestException('Invalid social links.');
+    for (const key of Object.keys(body.social)) {
+      if (!['twitter', 'github', 'linkedin'].includes(key) || typeof body.social[key] !== 'string' || body.social[key].length > 2000 || (body.social[key] && !/^https:\/\/[^\s]+$/i.test(body.social[key])))
+        throw new BadRequestException('Social links must be empty or HTTPS URLs.');
+    }
   }
   const ids = new Set<string>();
+  const areas = new Set<string>();
   function validateCard(item: unknown) {
     if (
       !object(item) ||
@@ -86,14 +86,31 @@ export function validateSiteContent(body: unknown) {
           "testimonials",
           "contact",
           "faq",
+          "statistics", "features", "mission", "values", "process", "cta", "about-cta", "projects", "blog",
         ].includes(section.module))
     )
       throw new BadRequestException("Invalid content module.");
+    const area = section.module || (section.type === 'hero' ? 'hero' : section.id === 'techstack' ? 'tech-stack' : section.id);
+    if (!['hero', 'about', 'services', 'tech-stack', 'testimonials', 'contact', 'faq', 'statistics', 'features', 'mission', 'values', 'process', 'cta', 'about-cta', 'projects', 'blog'].includes(area))
+      throw new BadRequestException('Choose a supported website area for each section.');
+    if (areas.has(area)) throw new BadRequestException('Each website area can have only one section.');
+    areas.add(area);
     if (!Array.isArray(section.cards) || section.cards.length > 100)
       throw new BadRequestException("A section can contain up to 100 cards.");
     validateCard(section);
+    if (section.secondaryButton !== undefined) text(section.secondaryButton, 200, 'Secondary button');
+    if (section.secondaryHref !== undefined && !safeLink(section.secondaryHref)) throw new BadRequestException('Invalid secondary link.');
+    if (section.autoplay !== undefined && typeof section.autoplay !== 'boolean') throw new BadRequestException('Invalid video autoplay setting.');
+    if (section.videos !== undefined && (!Array.isArray(section.videos) || section.videos.length > 8 || section.videos.some((value: unknown) => typeof value !== 'string' || value.length > 2000 || (value !== '' && !/^\/videos\/[\w./-]+\.(mp4|webm)$/i.test(value) && !/^https:\/\/[^\s]+\.(mp4|webm)(?:[?#][^\s]*)?$/i.test(value)))))
+      throw new BadRequestException('Use up to 8 local /videos/ or HTTPS MP4/WebM video URLs.');
     for (const card of section.cards) {
       validateCard(card);
+      if (['statistics', 'features', 'values', 'process', 'faq', 'tech-stack'].includes(area) && !card.title.trim())
+        throw new BadRequestException('Each content item needs a heading or value.');
+      if (['statistics', 'faq'].includes(area) && !card.description.trim())
+        throw new BadRequestException('Each figure needs a label and each question needs an answer.');
+      if (area === 'statistics' && !/^\d+(?:\.\d+)?(?:[a-zA-Z]+)?[+%]?$/.test(card.title.trim()))
+        throw new BadRequestException('Use a numeric company figure such as 150+, 2M or 99.9%.');
       if (
         section.type === "testimonials" &&
         (!card.title.trim() ||

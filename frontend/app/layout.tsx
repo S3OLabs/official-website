@@ -2,19 +2,20 @@ import type { Metadata } from 'next';
 import { Inter, Plus_Jakarta_Sans } from 'next/font/google';
 import '../styles/globals.css';
 import { UiProvider } from '@/contexts/UiProvider';
+import { BRAND_SLOGAN } from '@/lib/brand';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-dm' });
 const jakarta = Plus_Jakarta_Sans({ subsets: ['latin'], variable: '--font-space', weight: ['500', '600', '700', '800'] });
 export const metadata: Metadata = {
-  title: { template: '%s | S3O Labs', default: 'S3O Labs — Connection between idea and innovation' },
-  description: 'S3O Labs is a strategy, design and technology studio building digital experiences.',
+  title: { template: '%s | S3O Labs', default: `S3O Labs — ${BRAND_SLOGAN}` },
+  description: `${BRAND_SLOGAN}. S3O Labs turns business strategy into software solutions that deliver meaningful results.`,
   keywords: ['software development', 'web design', 'digital agency', 'S3O Labs'],
   openGraph: {
     type: 'website',
     locale: 'en_US',
     siteName: 'S3O Labs',
-    title: 'S3O Labs — Connection between idea and innovation',
-    description: 'Strategy, design and technology studio.',
+    title: `S3O Labs — ${BRAND_SLOGAN}`,
+    description: BRAND_SLOGAN,
   },
 };
 

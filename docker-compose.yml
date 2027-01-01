@@ -18,7 +18,7 @@ services:
   frontend:
     build: ./frontend
     environment: ["API_INTERNAL_URL=http://backend:4000"]
-    ports: ["3000:3000"]
+    ports: ["4001:4001"]
     depends_on: [backend]
   backend:
     build: ./backend
@@ -27,7 +27,7 @@ services:
       DATABASE_URL: postgresql://s3olabs:s3olabs_dev@postgres:5432/s3olabs?schema=public
       REDIS_URL: redis://redis:6379
       PORT: 4000
-      FRONTEND_ORIGIN: http://localhost:3000,http://127.0.0.1:3000
+      FRONTEND_ORIGIN: http://localhost:4001,http://127.0.0.1:4001
     ports: ["4000:4000"]
     volumes: ["s3olabs-media:/app/uploads"]
     depends_on: [postgres, redis]
