@@ -1,8 +1,7 @@
 "use client";
-import { useCallback, useEffect, useState, type ReactNode, lazy, Suspense } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSelectedLayoutSegment } from "next/navigation";
-const PortalAdmin = lazy(() => import("./PortalAdmin"));
 import {
   Alert,
   Avatar,
@@ -99,7 +98,6 @@ const navigation = [
   { id: "contacts", label: "Messages", icon: Inbox },
   { id: "settings", label: "Site Settings", icon: Settings },
   { id: "activity", label: "Activity Log", icon: Activity },
-  { id: "portal", label: "Client Portal", icon: Globe, group: "Portal" },
 ];
 const descriptions: Record<string, string> = {
   dashboard: "A clear view of your website and everything behind it.",
@@ -120,7 +118,6 @@ const descriptions: Record<string, string> = {
   profile: "Manage your superadmin email and password.",
   analytics: "Website traffic, engagement and performance.",
   contacts: "Messages from your contact form.",
-  portal: "Manage client accounts, projects, tasks, documents, and invoices.",
 };
 export default function AdminConsole({
   children,
@@ -282,12 +279,10 @@ export default function AdminConsole({
               <div key={n.id}>
                 {n.group && <p className="cms-nav-group">{n.group}</p>}
                 <a
-                  href={n.id === "portal" ? "/admin/clients" : n.id === "dashboard" ? "/admin" : "/admin/" + n.id}
-                  target={n.id === "portal" ? "_blank" : undefined}
+                  href={n.id === "dashboard" ? "/admin" : "/admin/" + n.id}
                   aria-current={n.id === module ? "page" : undefined}
                   className={n.id === module ? "active" : ""}
                   onClick={(e) => {
-                    if (n.id === "portal") return;
                     if (e.ctrlKey || e.metaKey || e.shiftKey) return;
                     e.preventDefault();
                     void navigate(n.id);
@@ -295,8 +290,7 @@ export default function AdminConsole({
                 >
                   <n.icon size={18} />
                   <span>{n.label}</span>
-                  {n.id === "portal" && <span style={{ fontSize: 9, background: "rgba(99,102,241,0.2)", color: "#818cf8", borderRadius: 3, padding: "1px 5px", marginLeft: 4 }}>↗</span>}
-                  {n.id === module && n.id !== "portal" && <ChevronRight size={14} />}
+                  {n.id === module && <ChevronRight size={14} />}
                 </a>
               </div>
             ))}
@@ -757,9 +751,6 @@ export default function AdminConsole({
                   </div>
                   <ActivityFeed logs={logs} />
                 </section>
-              )}
-              {module === "portal" && (
-                <Suspense fallback={<div className="cms-loading"><CircularProgress /><p>Loading portal…</p></div>}><PortalAdmin csrf={csrf} /></Suspense>
               )}
               </>}
             </div>
