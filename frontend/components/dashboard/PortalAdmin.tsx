@@ -328,7 +328,7 @@ export default function PortalAdmin({ csrf }: { csrf: string }) {
             <TextField autoFocus label="Title" required fullWidth value={editTask?.title || ""} onChange={e => setEditTask(t => t ? { ...t, title: e.target.value } : t)} />
             <TextField label="Description" multiline minRows={3} fullWidth value={editTask?.description || ""} onChange={e => setEditTask(t => t ? { ...t, description: e.target.value } : t)} />
             <div className="cms-two">
-              <TextField select label="Type" value={editTask?.type || "TASK"} onChange={e => setEditTask(t => t ? { ...t, type: e.target.value } : t)}>{["TASK", "BUG", "FEATURE", "STORY"].map(v => <MenuItem key={v} value={v}>{v}</MenuItem>)}</TextField>
+              <TextField select label="Type" value={editTask?.type || "TASK"} onChange={e => setEditTask(t => t ? { ...t, type: e.target.value } : t)}>{["EPIC", "STORY", "TASK", "BUG", "SUB_TASK", "SPIKE"].map(v => <MenuItem key={v} value={v}>{v === "SUB_TASK" ? "Sub-task" : v.charAt(0) + v.slice(1).toLowerCase()}</MenuItem>)}</TextField>
               <TextField select label="Status" value={editTask?.status || "TODO"} onChange={e => setEditTask(t => t ? { ...t, status: e.target.value } : t)}>{["TODO", "IN_PROGRESS", "IN_REVIEW", "DONE"].map(v => <MenuItem key={v} value={v}>{v.replace("_", " ")}</MenuItem>)}</TextField>
             </div>
             <div className="cms-two">
