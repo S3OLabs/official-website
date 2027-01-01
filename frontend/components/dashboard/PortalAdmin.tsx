@@ -684,7 +684,7 @@ export default function PortalAdmin({ csrf }: { csrf: string }) {
           <Button variant="contained" startIcon={<Plus size={16} />} onClick={openNewProject}>New project</Button>
         </div>
         {projects.length ? <div className="cms-table-wrap"><table className="cms-table"><thead><tr><th>Project</th><th>Status</th><th>Progress</th><th>Members</th><th>Tasks</th><th>Actions</th></tr></thead><tbody>
-          {projects.map(p => <tr key={p.id} style={{ cursor: "pointer" }} onClick={() => window.location.href = `/admin/portal/projects/${p.id}`}>
+          {projects.map(p => <tr key={p.id} style={{ cursor: "pointer" }} onClick={() => window.location.href = `/project-admin/${p.id}`}>
             <td><div className="cms-record"><span className="cms-record-icon"><FolderKanban size={18} /></span><div><strong>{p.name}</strong><small style={{ display: "block", opacity: 0.6 }}>{p.code}</small></div></div></td>
             <td><div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}><Chip size="small" label={p.status} variant="outlined" color={p.status === "ACTIVE" ? "success" : "default"} />{p.workflow && p.workflow !== "ACTIVE" && p.workflow !== "COMPLETED" && <Chip size="small" label={p.workflow.replace(/_/g, " ")} variant="filled" color="warning" />}</div></td>
             <td>{p.progress}%</td><td>{p.members.length}</td><td>{p._count.tasks}</td>

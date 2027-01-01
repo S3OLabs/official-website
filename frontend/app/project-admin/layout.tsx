@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-export default async function PortalLayout({ children }: { children: React.ReactNode }) {
+export default async function ProjectAdminLayout({ children }: { children: React.ReactNode }) {
   const jar = await cookies();
   const response = await fetch(
     (process.env.API_INTERNAL_URL || "http://localhost:4000") + "/api/v1/auth/me",

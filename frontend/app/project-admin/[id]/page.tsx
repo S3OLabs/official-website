@@ -28,7 +28,6 @@ type BugReport = { id: string; title: string; description: string; type: string;
 const STATUSES = ["TODO", "IN_PROGRESS", "IN_REVIEW", "DONE"];
 const STATUS_LABELS: Record<string, string> = { TODO: "TO DO", IN_PROGRESS: "IN PROGRESS", IN_REVIEW: "IN REVIEW", DONE: "DONE" };
 const STATUS_COLORS: Record<string, string> = { TODO: "#dfe1e6", IN_PROGRESS: "#0065ff", IN_REVIEW: "#ff991f", DONE: "#36b37e" };
-const STATUS_BG: Record<string, string> = { TODO: "bg-[#dfe1e6]/10", IN_PROGRESS: "bg-[#0065ff]/10", IN_REVIEW: "bg-[#ff991f]/10", DONE: "bg-[#36b37e]/10" };
 
 const ISSUE_TYPES: Record<string, { icon: typeof Zap; color: string; bg: string; label: string }> = {
   EPIC: { icon: Zap, color: "text-[#904ee2]", bg: "bg-[#904ee2]", label: "Epic" },
@@ -241,8 +240,7 @@ export default function AdminProjectDetail() {
     <div className="min-h-screen bg-[#0d1117] text-[#b6c2cf] flex" style={{ fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" }}>
 
       {/* ═══ LEFT SIDEBAR (Jira-style) ═══ */}
-      <aside className={`${sidebarCollapsed ? "w-[56px]" : "w-[240px]"} bg-[#161b22] border-r border-[#21262d] flex flex-col shrink-0 transition-all duration-200`}>
-        {/* Project header */}
+      <aside className={`${sidebarCollapsed ? "w-[56px]" : "w-[240px]"} bg-[#161b22] border-r border-[#21262d] flex flex-col shrink-0 transition-all duration-200 sticky top-0 h-screen`}>
         <div className="p-3 border-b border-[#21262d]">
           <div className="flex items-center gap-2.5">
             <div className="h-8 w-8 rounded bg-gradient-to-br from-[#0065ff] to-[#904ee2] flex items-center justify-center text-white text-xs font-bold shrink-0">{project.code.slice(0, 2)}</div>
@@ -254,10 +252,8 @@ export default function AdminProjectDetail() {
             )}
           </div>
         </div>
-
-        {/* Planning section */}
         {!sidebarCollapsed && <p className="text-[10px] font-bold text-[#7d8590] uppercase tracking-widest px-4 pt-4 pb-1">Planning</p>}
-        <nav className="flex-1 px-2 py-1 space-y-0.5">
+        <nav className="flex-1 px-2 py-1 space-y-0.5 overflow-y-auto">
           {NAV.map(n => (
             <button key={n.key} onClick={() => setTab(n.key)}
               className={`w-full flex items-center gap-2.5 px-2.5 py-[7px] rounded-[4px] text-[13px] transition-colors ${tab === n.key ? "bg-[#0065ff]/15 text-[#4493f8]" : "text-[#b6c2cf] hover:bg-[#21262d]"} ${sidebarCollapsed ? "justify-center" : ""}`}>
@@ -267,8 +263,6 @@ export default function AdminProjectDetail() {
             </button>
           ))}
         </nav>
-
-        {/* Collapse toggle */}
         <button onClick={() => setSidebarCollapsed(!sidebarCollapsed)} className="border-t border-[#21262d] p-3 text-[#7d8590] hover:text-[#e6edf3] transition-colors flex items-center justify-center">
           {sidebarCollapsed ? <ChevronRight size={16} /> : <ArrowLeft size={16} />}
         </button>
@@ -276,8 +270,6 @@ export default function AdminProjectDetail() {
 
       {/* ═══ MAIN CONTENT ═══ */}
       <main className="flex-1 min-w-0 flex flex-col">
-
-        {/* Breadcrumb bar */}
         <div className="h-[40px] border-b border-[#21262d] bg-[#161b22] flex items-center px-5 shrink-0">
           <div className="flex items-center gap-1.5 text-[13px]">
             <button onClick={() => router.push("/admin/portal")} className="text-[#7d8590] hover:text-[#4493f8]">Projects</button>
@@ -285,7 +277,6 @@ export default function AdminProjectDetail() {
             <span className="text-[#e6edf3] font-medium">{project.code}</span>
           </div>
           <div className="ml-auto flex items-center gap-2">
-            {/* Members */}
             <div className="flex -space-x-1.5 mr-2">
               {project.members?.slice(0, 3).map(m => <Av key={m.client.id} name={m.client.name} size={24} />)}
               {(project.members?.length || 0) > 3 && <div className="w-6 h-6 rounded-full bg-[#21262d] border border-[#0d1117] flex items-center justify-center text-[9px] text-[#7d8590]">+{project.members.length - 3}</div>}
@@ -295,20 +286,17 @@ export default function AdminProjectDetail() {
           </div>
         </div>
 
-        {/* Content area */}
         <div className="flex-1 overflow-auto">
 
           {/* ════════ BOARD ════════ */}
           {tab === "board" && (
             <div className="h-full flex flex-col">
-              {/* Toolbar */}
               <div className="px-5 py-3 flex items-center gap-3 border-b border-[#21262d] bg-[#0d1117] shrink-0">
                 <div className="relative">
                   <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#484f58]" />
                   <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search" className="bg-[#161b22] border border-[#30363d] rounded-[3px] pl-8 pr-3 py-[5px] text-[13px] text-[#e6edf3] placeholder-[#484f58] outline-none focus:border-[#0065ff] w-44" />
                 </div>
                 <div className="h-5 w-px bg-[#21262d]" />
-                {/* Assignee avatars */}
                 <div className="flex -space-x-1">
                   {assignees.slice(0, 5).map(a => (
                     <button key={a} onClick={() => setFilterAssignee(filterAssignee === a ? "" : a)}
@@ -317,7 +305,6 @@ export default function AdminProjectDetail() {
                     </button>
                   ))}
                 </div>
-                {/* Type chips */}
                 {types.map(t => {
                   const m = ISSUE_TYPES[t] || ISSUE_TYPES.TASK;
                   return <button key={t} onClick={() => setFilterType(filterType === t ? "" : t)} className={`flex items-center gap-1 px-2 py-1 rounded-[3px] text-[12px] font-medium transition-all ${filterType === t ? "bg-[#0065ff]/20 text-[#4493f8]" : "text-[#7d8590] hover:bg-[#21262d]"}`}><IssueIcon type={t} size={14} /> {m.label}</button>;
@@ -327,8 +314,6 @@ export default function AdminProjectDetail() {
                   <button onClick={() => openNewTask()} className="bg-[#0065ff] hover:bg-[#0054d4] text-white text-[13px] font-medium px-3 py-[5px] rounded-[3px] transition-colors flex items-center gap-1.5"><Plus size={14} /> Create</button>
                 </div>
               </div>
-
-              {/* Columns */}
               <div className="flex-1 p-3 overflow-x-auto">
                 <div className="flex gap-3 h-full min-h-[500px]">
                   {grouped.map(col => (
@@ -336,7 +321,6 @@ export default function AdminProjectDetail() {
                       onDragOver={e => { e.preventDefault(); e.currentTarget.style.outline = "2px solid #0065ff"; }}
                       onDragLeave={e => { e.currentTarget.style.outline = "none"; }}
                       onDrop={e => { e.currentTarget.style.outline = "none"; const tid = e.dataTransfer.getData("taskId"); if (tid) updateTaskStatus(tid, col.status); }}>
-                      {/* Column header */}
                       <div className="px-2 py-2 flex items-center justify-between">
                         <div className="flex items-center gap-2">
                           <div className="w-3 h-0.5 rounded-full" style={{ background: STATUS_COLORS[col.status] }} />
@@ -345,20 +329,15 @@ export default function AdminProjectDetail() {
                         </div>
                         <button onClick={() => openNewTask(col.status)} className="text-[#484f58] hover:text-[#e6edf3] p-0.5"><Plus size={14} /></button>
                       </div>
-                      {/* Cards */}
                       <div className="px-1.5 pb-1.5 space-y-1.5 flex-1 overflow-y-auto" style={{ maxHeight: "calc(100vh - 200px)" }}>
                         {col.items.map(t => (
                           <div key={t.id} draggable onDragStart={e => e.dataTransfer.setData("taskId", t.id)}
                             className="bg-[#0d1117] border border-[#21262d] rounded-[3px] p-2.5 hover:bg-[#161b22] transition-all cursor-grab active:cursor-grabbing group shadow-sm hover:shadow-md"
                             onClick={() => openTaskDetail(t)}>
-                            {/* Labels */}
                             {t.labels?.length > 0 && <div className="flex gap-1 mb-1.5 flex-wrap">{t.labels.slice(0, 3).map(l => <span key={l} className="h-[6px] w-10 rounded-full bg-[#0065ff]/40" />)}</div>}
                             <p className="text-[13px] text-[#e6edf3] leading-snug mb-2">{t.title}</p>
                             <div className="flex items-center justify-between">
-                              <div className="flex items-center gap-1.5">
-                                <IssueIcon type={t.type} size={16} />
-                                <span className="text-[11px] text-[#484f58]">{issueKey(t)}</span>
-                              </div>
+                              <div className="flex items-center gap-1.5"><IssueIcon type={t.type} size={16} /><span className="text-[11px] text-[#484f58]">{issueKey(t)}</span></div>
                               <div className="flex items-center gap-1.5">
                                 {t.storyPoints != null && <span className="text-[10px] bg-[#21262d] text-[#7d8590] rounded-full h-5 min-w-[20px] flex items-center justify-center px-1">{t.storyPoints}</span>}
                                 <PriIcon priority={t.priority} />
@@ -367,7 +346,6 @@ export default function AdminProjectDetail() {
                             </div>
                           </div>
                         ))}
-                        {/* Quick create */}
                         {quickCreate === col.status ? (
                           <div className="bg-[#0d1117] border border-[#0065ff] rounded-[3px] p-2">
                             <textarea value={quickTitle} onChange={e => setQuickTitle(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); quickCreateTask(col.status); } if (e.key === "Escape") setQuickCreate(null); }} autoFocus rows={2} placeholder="What needs to be done?" className="w-full bg-transparent text-[13px] text-[#e6edf3] placeholder-[#484f58] outline-none resize-none" />
@@ -391,17 +369,12 @@ export default function AdminProjectDetail() {
           {tab === "backlog" && (
             <div className="p-5">
               <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-3">
-                  <h2 className="text-[15px] font-semibold text-[#e6edf3]">Backlog</h2>
-                  <span className="text-[12px] text-[#484f58]">{filtered.length} issues</span>
-                </div>
+                <div className="flex items-center gap-3"><h2 className="text-[15px] font-semibold text-[#e6edf3]">Backlog</h2><span className="text-[12px] text-[#484f58]">{filtered.length} issues</span></div>
                 <button onClick={() => openNewTask()} className="bg-[#0065ff] hover:bg-[#0054d4] text-white text-[13px] font-medium px-3 py-[5px] rounded-[3px] transition-colors flex items-center gap-1.5"><Plus size={14} /> Create Issue</button>
               </div>
               <div className="bg-[#161b22] border border-[#21262d] rounded-[3px] overflow-hidden">
                 <table className="w-full">
-                  <thead><tr className="border-b border-[#21262d] text-[11px] text-[#7d8590] font-medium uppercase tracking-wider">
-                    <th className="text-left px-3 py-2 w-8">T</th><th className="text-left px-3 py-2 w-28">Key</th><th className="text-left px-3 py-2">Summary</th><th className="text-left px-3 py-2 w-28">Status</th><th className="text-center px-3 py-2 w-8">P</th><th className="text-left px-3 py-2 w-32">Assignee</th><th className="text-center px-3 py-2 w-12">SP</th><th className="text-right px-3 py-2 w-16" />
-                  </tr></thead>
+                  <thead><tr className="border-b border-[#21262d] text-[11px] text-[#7d8590] font-medium uppercase tracking-wider"><th className="text-left px-3 py-2 w-8">T</th><th className="text-left px-3 py-2 w-28">Key</th><th className="text-left px-3 py-2">Summary</th><th className="text-left px-3 py-2 w-28">Status</th><th className="text-center px-3 py-2 w-8">P</th><th className="text-left px-3 py-2 w-32">Assignee</th><th className="text-center px-3 py-2 w-12">SP</th><th className="text-right px-3 py-2 w-16" /></tr></thead>
                   <tbody>
                     {filtered.map(t => (
                       <tr key={t.id} className="border-b border-[#21262d]/50 hover:bg-[#0d1117] cursor-pointer transition-colors" onClick={() => openTaskDetail(t)}>
@@ -412,7 +385,7 @@ export default function AdminProjectDetail() {
                         <td className="px-3 py-2 text-center"><PriIcon priority={t.priority} /></td>
                         <td className="px-3 py-2">{t.assignee ? <div className="flex items-center gap-1.5"><Av name={t.assignee} size={20} /><span className="text-[12px] text-[#b6c2cf]">{t.assignee}</span></div> : <span className="text-[#484f58]">—</span>}</td>
                         <td className="px-3 py-2 text-center text-[12px] text-[#7d8590]">{t.storyPoints || "—"}</td>
-                        <td className="px-3 py-2 text-right" onClick={e => e.stopPropagation()}><div className="flex justify-end gap-0.5 opacity-0 group-hover:opacity-100"><button onClick={() => openEditTask(t)} className="text-[#484f58] hover:text-[#4493f8] p-1"><Pencil size={13} /></button><button onClick={() => deleteTask(t)} className="text-[#484f58] hover:text-[#e5493a] p-1"><Trash2 size={13} /></button></div></td>
+                        <td className="px-3 py-2 text-right" onClick={e => e.stopPropagation()}><div className="flex justify-end gap-0.5"><button onClick={() => openEditTask(t)} className="text-[#484f58] hover:text-[#4493f8] p-1"><Pencil size={13} /></button><button onClick={() => deleteTask(t)} className="text-[#484f58] hover:text-[#e5493a] p-1"><Trash2 size={13} /></button></div></td>
                       </tr>
                     ))}
                   </tbody>
@@ -422,7 +395,7 @@ export default function AdminProjectDetail() {
             </div>
           )}
 
-          {/* ════════ TIMELINE / ROADMAP ════════ */}
+          {/* ════════ TIMELINE ════════ */}
           {tab === "timeline" && (
             <div className="p-5">
               <h2 className="text-[15px] font-semibold text-[#e6edf3] mb-4">Timeline</h2>
@@ -431,7 +404,6 @@ export default function AdminProjectDetail() {
                 <p className="text-[13px] text-[#7d8590] mb-1">Track your project schedule</p>
                 <p className="text-[12px] text-[#484f58]">Create issues with due dates to visualize your timeline</p>
               </div>
-              {/* Show milestones as timeline */}
               {project.milestones?.length > 0 && (
                 <div className="mt-4 space-y-2">
                   <h3 className="text-[13px] font-semibold text-[#e6edf3]">Milestones</h3>
@@ -463,10 +435,7 @@ export default function AdminProjectDetail() {
                 {docs.map(d => (
                   <div key={d.id} className="flex items-center gap-3 px-3 py-2.5 bg-[#161b22] border border-[#21262d] rounded-[3px] hover:bg-[#0d1117] transition-colors group">
                     <div className={`h-8 w-8 rounded-[3px] flex items-center justify-center ${d.type === "SRS" ? "bg-[#e5493a]/10 text-[#e5493a]" : d.type === "REQUIREMENTS" ? "bg-[#ff991f]/10 text-[#ff991f]" : "bg-[#21262d] text-[#7d8590]"}`}><FileText size={16} /></div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-[13px] text-[#e6edf3] truncate">{d.name}</p>
-                      <p className="text-[11px] text-[#484f58]">{(d.size / 1024).toFixed(0)} KB · {new Date(d.createdAt).toLocaleDateString()}</p>
-                    </div>
+                    <div className="flex-1 min-w-0"><p className="text-[13px] text-[#e6edf3] truncate">{d.name}</p><p className="text-[11px] text-[#484f58]">{(d.size / 1024).toFixed(0)} KB · {new Date(d.createdAt).toLocaleDateString()}</p></div>
                     <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-[2px] ${d.type === "SRS" ? "bg-[#e5493a]/15 text-[#e5493a]" : d.type === "REQUIREMENTS" ? "bg-[#ff991f]/15 text-[#ff991f]" : "bg-[#21262d] text-[#7d8590]"}`}>{d.type}</span>
                     {d.required && <span className="text-[9px] bg-[#e5493a]/15 text-[#e5493a] rounded-[2px] px-1 py-0.5">Required</span>}
                     <button onClick={() => deleteDoc(d)} className="text-[#484f58] hover:text-[#e5493a] p-1 opacity-0 group-hover:opacity-100 transition-opacity"><Trash2 size={14} /></button>
@@ -488,16 +457,8 @@ export default function AdminProjectDetail() {
                 {invoices.map(inv => (
                   <div key={inv.id} className="bg-[#161b22] border border-[#21262d] rounded-[3px] p-4 group">
                     <div className="flex items-center justify-between mb-2">
-                      <div className="flex items-center gap-3">
-                        <Receipt size={16} className="text-[#0065ff]" />
-                        <span className="text-[13px] font-semibold text-[#e6edf3]">{inv.number}</span>
-                        <span className={`text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded-[2px] ${inv.status === "PAID" ? "bg-[#36b37e]/15 text-[#36b37e]" : inv.status === "OVERDUE" ? "bg-[#e5493a]/15 text-[#e5493a]" : inv.status === "SENT" ? "bg-[#0065ff]/15 text-[#0065ff]" : "bg-[#21262d] text-[#7d8590]"}`}>{inv.status}</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-[15px] font-bold text-[#e6edf3]">{inv.currency} {inv.total.toLocaleString()}</span>
-                        <button onClick={() => openEditInvoice(inv)} className="text-[#484f58] hover:text-[#4493f8] p-1 opacity-0 group-hover:opacity-100"><Pencil size={14} /></button>
-                        <button onClick={() => deleteInvoice(inv)} className="text-[#484f58] hover:text-[#e5493a] p-1 opacity-0 group-hover:opacity-100"><Trash2 size={14} /></button>
-                      </div>
+                      <div className="flex items-center gap-3"><Receipt size={16} className="text-[#0065ff]" /><span className="text-[13px] font-semibold text-[#e6edf3]">{inv.number}</span><span className={`text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded-[2px] ${inv.status === "PAID" ? "bg-[#36b37e]/15 text-[#36b37e]" : inv.status === "OVERDUE" ? "bg-[#e5493a]/15 text-[#e5493a]" : inv.status === "SENT" ? "bg-[#0065ff]/15 text-[#0065ff]" : "bg-[#21262d] text-[#7d8590]"}`}>{inv.status}</span></div>
+                      <div className="flex items-center gap-2"><span className="text-[15px] font-bold text-[#e6edf3]">{inv.currency} {inv.total.toLocaleString()}</span><button onClick={() => openEditInvoice(inv)} className="text-[#484f58] hover:text-[#4493f8] p-1 opacity-0 group-hover:opacity-100"><Pencil size={14} /></button><button onClick={() => deleteInvoice(inv)} className="text-[#484f58] hover:text-[#e5493a] p-1 opacity-0 group-hover:opacity-100"><Trash2 size={14} /></button></div>
                     </div>
                     <p className="text-[11px] text-[#484f58] mb-2">Due: {new Date(inv.dueDate).toLocaleDateString()}</p>
                     {inv.items.length > 0 && <div className="space-y-0.5">{inv.items.map(it => <div key={it.id} className="flex justify-between text-[12px] text-[#7d8590]"><span>{it.description}</span><span>{inv.currency} {it.amount.toLocaleString()}</span></div>)}</div>}
@@ -513,17 +474,12 @@ export default function AdminProjectDetail() {
           {tab === "bugs" && (
             <div className="p-5">
               <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center gap-3">
-                  <h2 className="text-[15px] font-semibold text-[#e6edf3]">Bugs & Vulnerability Reports</h2>
-                  <span className="text-[12px] text-[#484f58]">{bugs.length} reports</span>
-                </div>
+                <div className="flex items-center gap-3"><h2 className="text-[15px] font-semibold text-[#e6edf3]">Bugs & Vulnerability Reports</h2><span className="text-[12px] text-[#484f58]">{bugs.length} reports</span></div>
                 <div className="flex gap-2">
                   <button onClick={() => { openNewBug(); setBType("BUG"); }} className="bg-[#e5493a] hover:bg-[#d3382a] text-white text-[13px] font-medium px-3 py-[5px] rounded-[3px] flex items-center gap-1.5"><Bug size={14} /> Report Bug</button>
                   <button onClick={() => { openNewBug(); setBType("VULNERABILITY"); }} className="bg-[#904ee2] hover:bg-[#7c3aed] text-white text-[13px] font-medium px-3 py-[5px] rounded-[3px] flex items-center gap-1.5"><ShieldAlert size={14} /> Report Vulnerability</button>
                 </div>
               </div>
-
-              {/* Stats row */}
               <div className="grid grid-cols-5 gap-3 mb-4">
                 {[
                   { label: "Open", count: bugs.filter(b => b.status === "OPEN").length, color: "#e5493a", icon: AlertCircle },
@@ -538,21 +494,9 @@ export default function AdminProjectDetail() {
                   </div>
                 ))}
               </div>
-
-              {/* Bug list */}
               <div className="bg-[#161b22] border border-[#21262d] rounded-[3px] overflow-hidden">
                 <table className="w-full">
-                  <thead><tr className="border-b border-[#21262d] text-[11px] text-[#7d8590] font-medium uppercase tracking-wider">
-                    <th className="text-left px-3 py-2 w-8">T</th>
-                    <th className="text-left px-3 py-2">Title</th>
-                    <th className="text-left px-3 py-2 w-24">Severity</th>
-                    <th className="text-left px-3 py-2 w-24">Status</th>
-                    <th className="text-center px-3 py-2 w-8">P</th>
-                    <th className="text-left px-3 py-2 w-28">Assignee</th>
-                    <th className="text-left px-3 py-2 w-24">CVE</th>
-                    <th className="text-center px-3 py-2 w-16">CVSS</th>
-                    <th className="text-right px-3 py-2 w-20" />
-                  </tr></thead>
+                  <thead><tr className="border-b border-[#21262d] text-[11px] text-[#7d8590] font-medium uppercase tracking-wider"><th className="text-left px-3 py-2 w-8">T</th><th className="text-left px-3 py-2">Title</th><th className="text-left px-3 py-2 w-24">Severity</th><th className="text-left px-3 py-2 w-24">Status</th><th className="text-center px-3 py-2 w-8">P</th><th className="text-left px-3 py-2 w-28">Assignee</th><th className="text-left px-3 py-2 w-24">CVE</th><th className="text-center px-3 py-2 w-16">CVSS</th><th className="text-right px-3 py-2 w-20" /></tr></thead>
                   <tbody>
                     {bugs.map(b => {
                       const sevColor: Record<string, string> = { CRITICAL: "#e5493a", HIGH: "#e97f33", MEDIUM: "#ff991f", LOW: "#0065ff", INFO: "#7d8590" };
@@ -560,22 +504,14 @@ export default function AdminProjectDetail() {
                       return (
                         <tr key={b.id} className="border-b border-[#21262d]/50 hover:bg-[#0d1117] transition-colors group cursor-pointer" onClick={() => setBugDetailId(bugDetailId === b.id ? null : b.id)}>
                           <td className="px-3 py-2">{b.type === "VULNERABILITY" ? <ShieldAlert size={16} className="text-[#904ee2]" /> : <Bug size={16} className="text-[#e5493a]" />}</td>
-                          <td className="px-3 py-2">
-                            <p className="text-[13px] text-[#e6edf3]">{b.title}</p>
-                            {b.affectedComponent && <p className="text-[10px] text-[#484f58]">{b.affectedComponent}</p>}
-                          </td>
+                          <td className="px-3 py-2"><p className="text-[13px] text-[#e6edf3]">{b.title}</p>{b.affectedComponent && <p className="text-[10px] text-[#484f58]">{b.affectedComponent}</p>}</td>
                           <td className="px-3 py-2"><span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded-[2px]" style={{ background: `${sevColor[b.severity] || "#7d8590"}18`, color: sevColor[b.severity] || "#7d8590" }}>{b.severity}</span></td>
                           <td className="px-3 py-2"><span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded-[2px]" style={{ background: `${statusColor[b.status] || "#7d8590"}18`, color: statusColor[b.status] || "#7d8590" }}>{b.status.replace(/_/g, " ")}</span></td>
                           <td className="px-3 py-2 text-center"><PriIcon priority={b.priority} /></td>
                           <td className="px-3 py-2">{b.assignee ? <div className="flex items-center gap-1.5"><Av name={b.assignee} size={20} /><span className="text-[12px] text-[#b6c2cf]">{b.assignee}</span></div> : <span className="text-[#484f58]">—</span>}</td>
                           <td className="px-3 py-2 text-[11px] text-[#4493f8] font-mono">{b.cveId || "—"}</td>
                           <td className="px-3 py-2 text-center">{b.cvssScore != null ? <span className={`text-[11px] font-bold ${b.cvssScore >= 9 ? "text-[#e5493a]" : b.cvssScore >= 7 ? "text-[#e97f33]" : b.cvssScore >= 4 ? "text-[#ff991f]" : "text-[#36b37e]"}`}>{b.cvssScore}</span> : <span className="text-[#484f58]">—</span>}</td>
-                          <td className="px-3 py-2 text-right" onClick={e => e.stopPropagation()}>
-                            <div className="flex justify-end gap-0.5 opacity-0 group-hover:opacity-100">
-                              <button onClick={() => openEditBug(b)} className="text-[#484f58] hover:text-[#4493f8] p-1"><Pencil size={13} /></button>
-                              <button onClick={() => deleteBug(b)} className="text-[#484f58] hover:text-[#e5493a] p-1"><Trash2 size={13} /></button>
-                            </div>
-                          </td>
+                          <td className="px-3 py-2 text-right" onClick={e => e.stopPropagation()}><div className="flex justify-end gap-0.5 opacity-0 group-hover:opacity-100"><button onClick={() => openEditBug(b)} className="text-[#484f58] hover:text-[#4493f8] p-1"><Pencil size={13} /></button><button onClick={() => deleteBug(b)} className="text-[#484f58] hover:text-[#e5493a] p-1"><Trash2 size={13} /></button></div></td>
                         </tr>
                       );
                     })}
@@ -583,54 +519,34 @@ export default function AdminProjectDetail() {
                 </table>
                 {bugs.length === 0 && <div className="text-center py-16 text-[#484f58]"><ShieldCheck size={32} className="mx-auto mb-3 opacity-40" /><p className="text-[13px]">No bugs or vulnerabilities reported</p></div>}
               </div>
-
-              {/* Expanded detail */}
               {bugDetailId && bugs.find(b => b.id === bugDetailId) && (() => {
                 const b = bugs.find(b => b.id === bugDetailId)!;
                 return (
                   <div className="mt-4 bg-[#161b22] border border-[#21262d] rounded-[3px] p-5">
                     <div className="flex items-center justify-between mb-4">
-                      <div className="flex items-center gap-3">
-                        {b.type === "VULNERABILITY" ? <ShieldAlert size={20} className="text-[#904ee2]" /> : <Bug size={20} className="text-[#e5493a]" />}
-                        <h3 className="text-[15px] font-semibold text-[#e6edf3]">{b.title}</h3>
-                      </div>
-                      <div className="flex gap-2">
-                        <button onClick={() => openEditBug(b)} className="text-[#484f58] hover:text-[#4493f8] p-1"><Pencil size={16} /></button>
-                        <button onClick={() => setBugDetailId(null)} className="text-[#484f58] hover:text-[#e6edf3] p-1"><X size={16} /></button>
-                      </div>
+                      <div className="flex items-center gap-3">{b.type === "VULNERABILITY" ? <ShieldAlert size={20} className="text-[#904ee2]" /> : <Bug size={20} className="text-[#e5493a]" />}<h3 className="text-[15px] font-semibold text-[#e6edf3]">{b.title}</h3></div>
+                      <div className="flex gap-2"><button onClick={() => openEditBug(b)} className="text-[#484f58] hover:text-[#4493f8] p-1"><Pencil size={16} /></button><button onClick={() => setBugDetailId(null)} className="text-[#484f58] hover:text-[#e6edf3] p-1"><X size={16} /></button></div>
                     </div>
                     <p className="text-[13px] text-[#b6c2cf] whitespace-pre-wrap mb-4">{b.description}</p>
-
                     <div className="grid grid-cols-3 gap-4 mb-4">
                       {b.stepsToReproduce && <div className="col-span-3"><p className="text-[10px] font-bold text-[#484f58] uppercase tracking-wider mb-1">Steps to Reproduce</p><pre className="bg-[#0d1117] border border-[#21262d] rounded-[3px] p-3 text-[12px] text-[#b6c2cf] whitespace-pre-wrap">{b.stepsToReproduce}</pre></div>}
                       {b.expectedBehavior && <div><p className="text-[10px] font-bold text-[#484f58] uppercase tracking-wider mb-1">Expected</p><p className="text-[12px] text-[#b6c2cf]">{b.expectedBehavior}</p></div>}
                       {b.actualBehavior && <div><p className="text-[10px] font-bold text-[#484f58] uppercase tracking-wider mb-1">Actual</p><p className="text-[12px] text-[#e5493a]">{b.actualBehavior}</p></div>}
                       {b.environment && <div><p className="text-[10px] font-bold text-[#484f58] uppercase tracking-wider mb-1">Environment</p><p className="text-[12px] text-[#b6c2cf]">{b.environment}</p></div>}
-                      {b.affectedVersion && <div><p className="text-[10px] font-bold text-[#484f58] uppercase tracking-wider mb-1">Affected Version</p><p className="text-[12px] text-[#b6c2cf]">{b.affectedVersion}</p></div>}
-                      {b.fixedVersion && <div><p className="text-[10px] font-bold text-[#484f58] uppercase tracking-wider mb-1">Fixed In</p><p className="text-[12px] text-[#36b37e]">{b.fixedVersion}</p></div>}
                     </div>
-
-                    {b.type === "VULNERABILITY" && (
+                    {b.type === "VULNERABILITY" && (b.cveId || b.cvssScore != null || b.exploitability || b.remediationPlan) && (
                       <div className="border-t border-[#21262d] pt-4 mt-2">
                         <h4 className="text-[12px] font-semibold text-[#904ee2] mb-3 flex items-center gap-1.5"><Shield size={14} /> Security Details</h4>
                         <div className="grid grid-cols-3 gap-4">
                           {b.cveId && <div><p className="text-[10px] font-bold text-[#484f58] uppercase tracking-wider mb-1">CVE ID</p><p className="text-[12px] text-[#4493f8] font-mono">{b.cveId}</p></div>}
-                          {b.cvssScore != null && <div><p className="text-[10px] font-bold text-[#484f58] uppercase tracking-wider mb-1">CVSS Score</p><div className="flex items-center gap-2"><span className={`text-[16px] font-bold ${b.cvssScore >= 9 ? "text-[#e5493a]" : b.cvssScore >= 7 ? "text-[#e97f33]" : b.cvssScore >= 4 ? "text-[#ff991f]" : "text-[#36b37e]"}`}>{b.cvssScore}</span><span className="text-[10px] text-[#7d8590]">{b.cvssScore >= 9 ? "Critical" : b.cvssScore >= 7 ? "High" : b.cvssScore >= 4 ? "Medium" : "Low"}</span></div></div>}
+                          {b.cvssScore != null && <div><p className="text-[10px] font-bold text-[#484f58] uppercase tracking-wider mb-1">CVSS Score</p><span className={`text-[16px] font-bold ${b.cvssScore >= 9 ? "text-[#e5493a]" : b.cvssScore >= 7 ? "text-[#e97f33]" : b.cvssScore >= 4 ? "text-[#ff991f]" : "text-[#36b37e]"}`}>{b.cvssScore}</span></div>}
                           {b.exploitability && <div><p className="text-[10px] font-bold text-[#484f58] uppercase tracking-wider mb-1">Exploitability</p><p className="text-[12px] text-[#b6c2cf]">{b.exploitability}</p></div>}
-                          {b.affectedComponent && <div><p className="text-[10px] font-bold text-[#484f58] uppercase tracking-wider mb-1">Affected Component</p><p className="text-[12px] text-[#b6c2cf]">{b.affectedComponent}</p></div>}
                           {b.remediationPlan && <div className="col-span-3"><p className="text-[10px] font-bold text-[#484f58] uppercase tracking-wider mb-1">Remediation Plan</p><pre className="bg-[#0d1117] border border-[#21262d] rounded-[3px] p-3 text-[12px] text-[#b6c2cf] whitespace-pre-wrap">{b.remediationPlan}</pre></div>}
                         </div>
                       </div>
                     )}
-
-                    {b.resolution && (
-                      <div className="border-t border-[#21262d] pt-4 mt-2">
-                        <h4 className="text-[12px] font-semibold text-[#36b37e] mb-2 flex items-center gap-1.5"><CheckCircle2 size={14} /> Resolution</h4>
-                        <pre className="bg-[#0d1117] border border-[#21262d] rounded-[3px] p-3 text-[12px] text-[#b6c2cf] whitespace-pre-wrap">{b.resolution}</pre>
-                      </div>
-                    )}
-
-                    <p className="text-[10px] text-[#484f58] mt-4">Reported by {b.reportedBy} · {new Date(b.createdAt).toLocaleDateString()} · Updated {new Date(b.updatedAt).toLocaleDateString()}</p>
+                    {b.resolution && <div className="border-t border-[#21262d] pt-4 mt-2"><h4 className="text-[12px] font-semibold text-[#36b37e] mb-2 flex items-center gap-1.5"><CheckCircle2 size={14} /> Resolution</h4><pre className="bg-[#0d1117] border border-[#21262d] rounded-[3px] p-3 text-[12px] text-[#b6c2cf] whitespace-pre-wrap">{b.resolution}</pre></div>}
+                    <p className="text-[10px] text-[#484f58] mt-4">Reported by {b.reportedBy} · {new Date(b.createdAt).toLocaleDateString()}</p>
                   </div>
                 );
               })()}
@@ -656,7 +572,6 @@ export default function AdminProjectDetail() {
           {tab === "workflow" && (
             <div className="p-5 max-w-3xl">
               <h2 className="text-[15px] font-semibold text-[#e6edf3] mb-4">Project Workflow</h2>
-              {/* Stepper */}
               <div className="flex items-center gap-0 mb-6 overflow-x-auto pb-2">
                 {[{ key: "PENDING_APPROVAL", label: "Request" }, { key: "REQUIREMENTS_UPLOAD", label: "Requirements" }, { key: "SRS_REVIEW", label: "SRS Review" }, { key: "QUOTATION_REVIEW", label: "Quotation" }, { key: "INITIAL_PAYMENT", label: "Payment" }, { key: "ACTIVE", label: "Active" }].map((step, i, arr) => {
                   const steps = arr.map(s => s.key);
@@ -670,91 +585,12 @@ export default function AdminProjectDetail() {
                   </div>);
                 })}
               </div>
-
-              {wf === "PENDING_APPROVAL" && (
-                <div className="bg-[#161b22] border border-[#ff991f]/20 rounded-[3px] p-5">
-                  <h3 className="text-[13px] font-semibold text-[#ff991f] mb-2">Pending Approval</h3>
-                  <p className="text-[12px] text-[#7d8590] mb-4">Review this project request from the client.</p>
-                  <div className="flex gap-2">
-                    <button onClick={approveProject} disabled={busy} className="bg-[#36b37e] hover:bg-[#2e9d6e] disabled:opacity-50 text-white text-[13px] font-medium px-4 py-2 rounded-[3px] flex items-center gap-1.5"><CheckCircle2 size={16} /> Approve</button>
-                    <button onClick={rejectProject} disabled={busy} className="bg-[#e5493a] hover:bg-[#d3382a] disabled:opacity-50 text-white text-[13px] font-medium px-4 py-2 rounded-[3px] flex items-center gap-1.5"><XCircle size={16} /> Reject</button>
-                  </div>
-                </div>
-              )}
-
-              {(wf === "REQUIREMENTS_UPLOAD" || wf === "REQUIREMENTS_UPLOADED") && (
-                <div className="bg-[#161b22] border border-[#0065ff]/20 rounded-[3px] p-5">
-                  <h3 className="text-[13px] font-semibold text-[#4493f8] mb-2">Client Requirements</h3>
-                  {project.requirements ? <pre className="bg-[#0d1117] border border-[#21262d] rounded-[3px] p-4 text-[12px] text-[#b6c2cf] whitespace-pre-wrap mb-4 max-h-64 overflow-auto">{project.requirements}</pre> : <p className="text-[12px] text-[#484f58] mb-4">Waiting for client to submit.</p>}
-                  <div className="flex gap-2">
-                    <button onClick={() => uploadDoc("SRS", true)} className="bg-[#e5493a] hover:bg-[#d3382a] text-white text-[13px] font-medium px-3 py-[5px] rounded-[3px] flex items-center gap-1.5"><Upload size={14} /> Upload SRS</button>
-                    {docs.some(d => d.type === "SRS") && <button onClick={markSrsUploaded} disabled={busy} className="bg-[#ff991f] hover:bg-[#e68a17] disabled:opacity-50 text-white text-[13px] font-medium px-3 py-[5px] rounded-[3px]">Notify Client</button>}
-                  </div>
-                </div>
-              )}
-
-              {wf === "SRS_REVIEW" && (
-                <div className="bg-[#161b22] border border-[#904ee2]/20 rounded-[3px] p-5">
-                  <h3 className="text-[13px] font-semibold text-[#904ee2] mb-3">SRS Comments</h3>
-                  <div className="space-y-2 mb-4 max-h-96 overflow-auto">
-                    {srsComments.map(c => (
-                      <div key={c.id}>
-                        <div className={`rounded-[3px] p-3 ${c.authorType === "ADMIN" ? "bg-[#0065ff]/5 border border-[#0065ff]/10" : "bg-[#904ee2]/5 border border-[#904ee2]/10"}`}>
-                          <div className="flex items-center gap-2 mb-1"><span className={`text-[11px] font-semibold ${c.authorType === "ADMIN" ? "text-[#4493f8]" : "text-[#904ee2]"}`}>{c.authorName}</span><span className="text-[10px] text-[#484f58]">{new Date(c.createdAt).toLocaleString()}</span></div>
-                          <p className="text-[12px] text-[#b6c2cf] whitespace-pre-wrap">{c.content}</p>
-                          <button onClick={() => { setReplyTo(c.id); setSrsReply(""); }} className="text-[10px] text-[#484f58] hover:text-[#4493f8] mt-1">Reply</button>
-                        </div>
-                        {c.replies.map(r => (
-                          <div key={r.id} className={`ml-5 mt-1 rounded-[3px] p-2.5 ${r.authorType === "ADMIN" ? "bg-[#0065ff]/5 border border-[#0065ff]/10" : "bg-[#904ee2]/5 border border-[#904ee2]/10"}`}>
-                            <div className="flex items-center gap-2 mb-0.5"><span className={`text-[10px] font-semibold ${r.authorType === "ADMIN" ? "text-[#4493f8]" : "text-[#904ee2]"}`}>{r.authorName}</span><span className="text-[9px] text-[#484f58]">{new Date(r.createdAt).toLocaleString()}</span></div>
-                            <p className="text-[11px] text-[#b6c2cf]">{r.content}</p>
-                          </div>
-                        ))}
-                        {replyTo === c.id && <div className="ml-5 mt-1 flex gap-2"><input value={srsReply} onChange={e => setSrsReply(e.target.value)} onKeyDown={e => e.key === "Enter" && addSrsComment(c.id)} placeholder="Reply…" className="flex-1 bg-[#0d1117] border border-[#30363d] rounded-[3px] px-2.5 py-1.5 text-[12px] text-[#e6edf3] placeholder-[#484f58] outline-none focus:border-[#0065ff]" /><button onClick={() => addSrsComment(c.id)} className="bg-[#0065ff] text-white text-[11px] px-3 py-1.5 rounded-[3px]">Reply</button><button onClick={() => setReplyTo(null)} className="text-[#484f58] px-1"><X size={12} /></button></div>}
-                      </div>
-                    ))}
-                  </div>
-                  <div className="flex gap-2"><input value={srsReply} onChange={e => setSrsReply(e.target.value)} onKeyDown={e => e.key === "Enter" && !replyTo && addSrsComment()} placeholder="Add comment…" className="flex-1 bg-[#0d1117] border border-[#30363d] rounded-[3px] px-3 py-2 text-[12px] text-[#e6edf3] placeholder-[#484f58] outline-none focus:border-[#0065ff]" /><button onClick={() => addSrsComment()} disabled={busy || !srsReply.trim()} className="bg-[#0065ff] hover:bg-[#0054d4] disabled:opacity-50 text-white p-2 rounded-[3px]"><Send size={14} /></button></div>
-                </div>
-              )}
-
-              {(wf === "SRS_APPROVED" || wf === "QUOTATION_REVIEW" || wf === "QUOTATION_NEGOTIATING" || wf === "QUOTATION_APPROVED") && (
-                <div className="bg-[#161b22] border border-[#36b37e]/20 rounded-[3px] p-5">
-                  <div className="flex items-center justify-between mb-4"><h3 className="text-[13px] font-semibold text-[#36b37e]">Quotations</h3><button onClick={openNewQuotation} className="bg-[#36b37e] hover:bg-[#2e9d6e] text-white text-[13px] font-medium px-3 py-[5px] rounded-[3px] flex items-center gap-1.5"><Plus size={14} /> New</button></div>
-                  {quotations.map(q => (
-                    <div key={q.id} className="bg-[#0d1117] border border-[#21262d] rounded-[3px] p-4 mb-3">
-                      <div className="flex items-center justify-between mb-2"><h4 className="text-[13px] font-semibold text-[#e6edf3]">{q.title}</h4><div className="flex items-center gap-2"><span className={`text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded-[2px] ${q.status === "APPROVED" ? "bg-[#36b37e]/15 text-[#36b37e]" : q.status === "NEGOTIATING" ? "bg-[#ff991f]/15 text-[#ff991f]" : q.status === "SENT" ? "bg-[#0065ff]/15 text-[#0065ff]" : "bg-[#21262d] text-[#7d8590]"}`}>{q.status}</span>{q.status === "DRAFT" && <button onClick={() => openEditQuotation(q)} className="text-[#484f58] hover:text-[#4493f8]"><Pencil size={13} /></button>}</div></div>
-                      {q.description && <p className="text-[11px] text-[#484f58] mb-2">{q.description}</p>}
-                      <div className="space-y-0.5 mb-2">{q.items.map(it => <div key={it.id} className="flex justify-between text-[12px] border-b border-[#21262d]/50 pb-1"><span className="text-[#b6c2cf]">{it.description}</span><span className="text-[#7d8590]">{it.quantity} × {q.currency} {it.rate} = <strong className="text-[#e6edf3]">{q.currency} {it.amount.toLocaleString()}</strong></span></div>)}</div>
-                      <div className="text-right mb-2"><span className="text-[15px] font-bold text-[#e6edf3]">{q.currency} {q.amount.toLocaleString()}</span></div>
-                      {q.negotiations.length > 0 && <div className="border-t border-[#21262d] pt-2 space-y-1 mb-2"><p className="text-[10px] font-bold text-[#484f58] uppercase tracking-wider mb-1">Negotiations</p>{q.negotiations.map(n => <div key={n.id} className={`text-[11px] p-2 rounded-[3px] ${n.authorType === "ADMIN" ? "bg-[#0065ff]/5" : "bg-[#904ee2]/5"}`}><strong className={n.authorType === "ADMIN" ? "text-[#4493f8]" : "text-[#904ee2]"}>{n.authorName}:</strong> <span className="text-[#b6c2cf]">{n.message}</span>{n.proposedAmount && <span className="text-[#36b37e] ml-1">({q.currency} {n.proposedAmount.toLocaleString()})</span>}</div>)}{q.status === "NEGOTIATING" && <div className="flex gap-2 mt-1"><input value={negReply[q.id] || ""} onChange={e => setNegReply(r => ({ ...r, [q.id]: e.target.value }))} onKeyDown={e => e.key === "Enter" && replyNeg(q.id)} placeholder="Reply…" className="flex-1 bg-[#0d1117] border border-[#30363d] rounded-[3px] px-2.5 py-1.5 text-[11px] text-[#e6edf3] placeholder-[#484f58] outline-none" /><button onClick={() => replyNeg(q.id)} className="bg-[#0065ff] text-white text-[11px] px-3 py-1.5 rounded-[3px]">Reply</button></div>}</div>}
-                      {q.status === "DRAFT" && <button onClick={() => sendQuotation(q.id)} disabled={busy} className="bg-[#0065ff] hover:bg-[#0054d4] disabled:opacity-50 text-white text-[12px] font-medium px-3 py-1.5 rounded-[3px]">Send to Client</button>}
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {(wf === "INITIAL_PAYMENT" || wf === "QUOTATION_APPROVED") && (
-                <div className="bg-[#161b22] border border-[#ff991f]/20 rounded-[3px] p-5">
-                  <h3 className="text-[13px] font-semibold text-[#ff991f] mb-3">Payments</h3>
-                  {payments.map(p => (
-                    <div key={p.id} className="bg-[#0d1117] border border-[#21262d] rounded-[3px] p-4 mb-2">
-                      <div className="flex items-center justify-between mb-1"><span className="text-[13px] text-[#e6edf3]"><strong>{p.type}</strong> — {p.currency} {p.amount.toLocaleString()}</span><span className={`text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded-[2px] ${p.status === "APPROVED" ? "bg-[#36b37e]/15 text-[#36b37e]" : p.status === "UPLOADED" ? "bg-[#0065ff]/15 text-[#0065ff]" : p.status === "REJECTED" ? "bg-[#e5493a]/15 text-[#e5493a]" : "bg-[#21262d] text-[#7d8590]"}`}>{p.status}</span></div>
-                      {p.invoiceName && <p className="text-[11px] text-[#4493f8] flex items-center gap-1"><FileText size={12} />{p.invoiceName}</p>}
-                      {p.status === "UPLOADED" && <div className="flex gap-2 mt-3"><button onClick={() => approvePayment(p.id)} disabled={busy} className="bg-[#36b37e] hover:bg-[#2e9d6e] disabled:opacity-50 text-white text-[12px] font-medium px-4 py-1.5 rounded-[3px] flex items-center gap-1.5"><CheckCircle2 size={14} /> Approve</button><button onClick={() => rejectPayment(p.id)} disabled={busy} className="bg-[#e5493a] hover:bg-[#d3382a] disabled:opacity-50 text-white text-[12px] font-medium px-4 py-1.5 rounded-[3px] flex items-center gap-1.5"><XCircle size={14} /> Reject</button></div>}
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {wf === "PAYMENT_APPROVED" && (
-                <div className="bg-[#161b22] border border-[#36b37e]/20 rounded-[3px] p-8 text-center">
-                  <CheckCircle2 size={36} className="text-[#36b37e] mx-auto mb-3" />
-                  <h3 className="text-[15px] font-semibold text-[#36b37e] mb-1">Ready to Start</h3>
-                  <p className="text-[12px] text-[#484f58] mb-4">Initial payment approved.</p>
-                  <button onClick={startProject} disabled={busy} className="bg-[#36b37e] hover:bg-[#2e9d6e] disabled:opacity-50 text-white font-medium px-6 py-2.5 rounded-[3px] inline-flex items-center gap-2"><Play size={16} /> Start Project</button>
-                </div>
-              )}
+              {wf === "PENDING_APPROVAL" && <div className="bg-[#161b22] border border-[#ff991f]/20 rounded-[3px] p-5"><h3 className="text-[13px] font-semibold text-[#ff991f] mb-2">Pending Approval</h3><p className="text-[12px] text-[#7d8590] mb-4">Review this project request.</p><div className="flex gap-2"><button onClick={approveProject} disabled={busy} className="bg-[#36b37e] hover:bg-[#2e9d6e] disabled:opacity-50 text-white text-[13px] font-medium px-4 py-2 rounded-[3px] flex items-center gap-1.5"><CheckCircle2 size={16} /> Approve</button><button onClick={rejectProject} disabled={busy} className="bg-[#e5493a] hover:bg-[#d3382a] disabled:opacity-50 text-white text-[13px] font-medium px-4 py-2 rounded-[3px] flex items-center gap-1.5"><XCircle size={16} /> Reject</button></div></div>}
+              {(wf === "REQUIREMENTS_UPLOAD" || wf === "REQUIREMENTS_UPLOADED") && <div className="bg-[#161b22] border border-[#0065ff]/20 rounded-[3px] p-5"><h3 className="text-[13px] font-semibold text-[#4493f8] mb-2">Client Requirements</h3>{project.requirements ? <pre className="bg-[#0d1117] border border-[#21262d] rounded-[3px] p-4 text-[12px] text-[#b6c2cf] whitespace-pre-wrap mb-4 max-h-64 overflow-auto">{project.requirements}</pre> : <p className="text-[12px] text-[#484f58] mb-4">Waiting for client.</p>}<div className="flex gap-2"><button onClick={() => uploadDoc("SRS", true)} className="bg-[#e5493a] hover:bg-[#d3382a] text-white text-[13px] font-medium px-3 py-[5px] rounded-[3px] flex items-center gap-1.5"><Upload size={14} /> Upload SRS</button>{docs.some(d => d.type === "SRS") && <button onClick={markSrsUploaded} disabled={busy} className="bg-[#ff991f] hover:bg-[#e68a17] disabled:opacity-50 text-white text-[13px] font-medium px-3 py-[5px] rounded-[3px]">Notify Client</button>}</div></div>}
+              {wf === "SRS_REVIEW" && <div className="bg-[#161b22] border border-[#904ee2]/20 rounded-[3px] p-5"><h3 className="text-[13px] font-semibold text-[#904ee2] mb-3">SRS Comments</h3><div className="space-y-2 mb-4 max-h-96 overflow-auto">{srsComments.map(c => (<div key={c.id}><div className={`rounded-[3px] p-3 ${c.authorType === "ADMIN" ? "bg-[#0065ff]/5 border border-[#0065ff]/10" : "bg-[#904ee2]/5 border border-[#904ee2]/10"}`}><div className="flex items-center gap-2 mb-1"><span className={`text-[11px] font-semibold ${c.authorType === "ADMIN" ? "text-[#4493f8]" : "text-[#904ee2]"}`}>{c.authorName}</span><span className="text-[10px] text-[#484f58]">{new Date(c.createdAt).toLocaleString()}</span></div><p className="text-[12px] text-[#b6c2cf] whitespace-pre-wrap">{c.content}</p><button onClick={() => { setReplyTo(c.id); setSrsReply(""); }} className="text-[10px] text-[#484f58] hover:text-[#4493f8] mt-1">Reply</button></div>{c.replies.map(r => <div key={r.id} className={`ml-5 mt-1 rounded-[3px] p-2.5 ${r.authorType === "ADMIN" ? "bg-[#0065ff]/5 border border-[#0065ff]/10" : "bg-[#904ee2]/5 border border-[#904ee2]/10"}`}><div className="flex items-center gap-2 mb-0.5"><span className={`text-[10px] font-semibold ${r.authorType === "ADMIN" ? "text-[#4493f8]" : "text-[#904ee2]"}`}>{r.authorName}</span></div><p className="text-[11px] text-[#b6c2cf]">{r.content}</p></div>)}{replyTo === c.id && <div className="ml-5 mt-1 flex gap-2"><input value={srsReply} onChange={e => setSrsReply(e.target.value)} onKeyDown={e => e.key === "Enter" && addSrsComment(c.id)} placeholder="Reply…" className="flex-1 bg-[#0d1117] border border-[#30363d] rounded-[3px] px-2.5 py-1.5 text-[12px] text-[#e6edf3] placeholder-[#484f58] outline-none focus:border-[#0065ff]" /><button onClick={() => addSrsComment(c.id)} className="bg-[#0065ff] text-white text-[11px] px-3 py-1.5 rounded-[3px]">Reply</button></div>}</div>))}</div><div className="flex gap-2"><input value={srsReply} onChange={e => setSrsReply(e.target.value)} onKeyDown={e => e.key === "Enter" && !replyTo && addSrsComment()} placeholder="Add comment…" className="flex-1 bg-[#0d1117] border border-[#30363d] rounded-[3px] px-3 py-2 text-[12px] text-[#e6edf3] placeholder-[#484f58] outline-none focus:border-[#0065ff]" /><button onClick={() => addSrsComment()} disabled={busy || !srsReply.trim()} className="bg-[#0065ff] hover:bg-[#0054d4] disabled:opacity-50 text-white p-2 rounded-[3px]"><Send size={14} /></button></div></div>}
+              {(wf === "SRS_APPROVED" || wf === "QUOTATION_REVIEW" || wf === "QUOTATION_NEGOTIATING" || wf === "QUOTATION_APPROVED") && <div className="bg-[#161b22] border border-[#36b37e]/20 rounded-[3px] p-5"><div className="flex items-center justify-between mb-4"><h3 className="text-[13px] font-semibold text-[#36b37e]">Quotations</h3><button onClick={openNewQuotation} className="bg-[#36b37e] hover:bg-[#2e9d6e] text-white text-[13px] font-medium px-3 py-[5px] rounded-[3px] flex items-center gap-1.5"><Plus size={14} /> New</button></div>{quotations.map(q => <div key={q.id} className="bg-[#0d1117] border border-[#21262d] rounded-[3px] p-4 mb-3"><div className="flex items-center justify-between mb-2"><h4 className="text-[13px] font-semibold text-[#e6edf3]">{q.title}</h4><div className="flex items-center gap-2"><span className={`text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded-[2px] ${q.status === "APPROVED" ? "bg-[#36b37e]/15 text-[#36b37e]" : q.status === "NEGOTIATING" ? "bg-[#ff991f]/15 text-[#ff991f]" : q.status === "SENT" ? "bg-[#0065ff]/15 text-[#0065ff]" : "bg-[#21262d] text-[#7d8590]"}`}>{q.status}</span>{q.status === "DRAFT" && <button onClick={() => openEditQuotation(q)} className="text-[#484f58] hover:text-[#4493f8]"><Pencil size={13} /></button>}</div></div><div className="text-right mb-2"><span className="text-[15px] font-bold text-[#e6edf3]">{q.currency} {q.amount.toLocaleString()}</span></div>{q.negotiations.length > 0 && <div className="border-t border-[#21262d] pt-2 space-y-1 mb-2">{q.negotiations.map(n => <div key={n.id} className={`text-[11px] p-2 rounded-[3px] ${n.authorType === "ADMIN" ? "bg-[#0065ff]/5" : "bg-[#904ee2]/5"}`}><strong className={n.authorType === "ADMIN" ? "text-[#4493f8]" : "text-[#904ee2]"}>{n.authorName}:</strong> <span className="text-[#b6c2cf]">{n.message}</span></div>)}{q.status === "NEGOTIATING" && <div className="flex gap-2 mt-1"><input value={negReply[q.id] || ""} onChange={e => setNegReply(r => ({ ...r, [q.id]: e.target.value }))} onKeyDown={e => e.key === "Enter" && replyNeg(q.id)} placeholder="Reply…" className="flex-1 bg-[#0d1117] border border-[#30363d] rounded-[3px] px-2.5 py-1.5 text-[11px] text-[#e6edf3] placeholder-[#484f58] outline-none" /><button onClick={() => replyNeg(q.id)} className="bg-[#0065ff] text-white text-[11px] px-3 py-1.5 rounded-[3px]">Reply</button></div>}</div>}{q.status === "DRAFT" && <button onClick={() => sendQuotation(q.id)} disabled={busy} className="bg-[#0065ff] hover:bg-[#0054d4] disabled:opacity-50 text-white text-[12px] font-medium px-3 py-1.5 rounded-[3px]">Send to Client</button>}</div>)}</div>}
+              {(wf === "INITIAL_PAYMENT" || wf === "QUOTATION_APPROVED") && <div className="bg-[#161b22] border border-[#ff991f]/20 rounded-[3px] p-5"><h3 className="text-[13px] font-semibold text-[#ff991f] mb-3">Payments</h3>{payments.map(p => <div key={p.id} className="bg-[#0d1117] border border-[#21262d] rounded-[3px] p-4 mb-2"><div className="flex items-center justify-between mb-1"><span className="text-[13px] text-[#e6edf3]"><strong>{p.type}</strong> — {p.currency} {p.amount.toLocaleString()}</span><span className={`text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded-[2px] ${p.status === "APPROVED" ? "bg-[#36b37e]/15 text-[#36b37e]" : p.status === "UPLOADED" ? "bg-[#0065ff]/15 text-[#0065ff]" : p.status === "REJECTED" ? "bg-[#e5493a]/15 text-[#e5493a]" : "bg-[#21262d] text-[#7d8590]"}`}>{p.status}</span></div>{p.invoiceName && <p className="text-[11px] text-[#4493f8] flex items-center gap-1"><FileText size={12} />{p.invoiceName}</p>}{p.status === "UPLOADED" && <div className="flex gap-2 mt-3"><button onClick={() => approvePayment(p.id)} disabled={busy} className="bg-[#36b37e] hover:bg-[#2e9d6e] disabled:opacity-50 text-white text-[12px] font-medium px-4 py-1.5 rounded-[3px] flex items-center gap-1.5"><CheckCircle2 size={14} /> Approve</button><button onClick={() => rejectPayment(p.id)} disabled={busy} className="bg-[#e5493a] hover:bg-[#d3382a] disabled:opacity-50 text-white text-[12px] font-medium px-4 py-1.5 rounded-[3px] flex items-center gap-1.5"><XCircle size={14} /> Reject</button></div>}</div>)}</div>}
+              {wf === "PAYMENT_APPROVED" && <div className="bg-[#161b22] border border-[#36b37e]/20 rounded-[3px] p-8 text-center"><CheckCircle2 size={36} className="text-[#36b37e] mx-auto mb-3" /><h3 className="text-[15px] font-semibold text-[#36b37e] mb-1">Ready to Start</h3><p className="text-[12px] text-[#484f58] mb-4">Initial payment approved.</p><button onClick={startProject} disabled={busy} className="bg-[#36b37e] hover:bg-[#2e9d6e] disabled:opacity-50 text-white font-medium px-6 py-2.5 rounded-[3px] inline-flex items-center gap-2"><Play size={16} /> Start Project</button></div>}
             </div>
           )}
 
@@ -794,43 +630,28 @@ export default function AdminProjectDetail() {
         <div className="fixed inset-0 z-50 flex justify-end">
           <div className="absolute inset-0 bg-black/50" onClick={() => setSelectedTask(null)} />
           <div className="relative w-full max-w-[520px] bg-[#161b22] border-l border-[#21262d] shadow-2xl flex flex-col">
-            {/* Header */}
             <div className="flex items-center justify-between px-5 py-3 border-b border-[#21262d]">
               <div className="flex items-center gap-2"><IssueIcon type={selectedTask.type} /><span className="text-[12px] text-[#4493f8] font-medium">{issueKey(selectedTask)}</span></div>
-              <div className="flex items-center gap-0.5">
-                <button onClick={() => openEditTask(selectedTask)} className="text-[#484f58] hover:text-[#4493f8] p-1.5"><Pencil size={14} /></button>
-                <button onClick={() => { deleteTask(selectedTask); setSelectedTask(null); }} className="text-[#484f58] hover:text-[#e5493a] p-1.5"><Trash2 size={14} /></button>
-                <button onClick={() => setSelectedTask(null)} className="text-[#484f58] hover:text-[#e6edf3] p-1.5"><X size={16} /></button>
-              </div>
+              <div className="flex items-center gap-0.5"><button onClick={() => openEditTask(selectedTask)} className="text-[#484f58] hover:text-[#4493f8] p-1.5"><Pencil size={14} /></button><button onClick={() => { deleteTask(selectedTask); setSelectedTask(null); }} className="text-[#484f58] hover:text-[#e5493a] p-1.5"><Trash2 size={14} /></button><button onClick={() => setSelectedTask(null)} className="text-[#484f58] hover:text-[#e6edf3] p-1.5"><X size={16} /></button></div>
             </div>
             <div className="flex-1 overflow-y-auto p-5">
               <h2 className="text-[17px] font-semibold text-[#e6edf3] mb-5">{selectedTask.title}</h2>
-              {/* Detail fields */}
               <div className="grid grid-cols-2 gap-x-4 gap-y-3 mb-5 text-[12px]">
                 <div><p className="text-[#484f58] text-[10px] uppercase tracking-wider mb-1">Status</p><select value={selectedTask.status} onChange={e => { updateTaskStatus(selectedTask.id, e.target.value); setSelectedTask({ ...selectedTask, status: e.target.value }); }} className="bg-[#0d1117] border border-[#30363d] rounded-[3px] px-2 py-1 text-[#e6edf3] outline-none w-full text-[12px]">{STATUSES.map(s => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}</select></div>
                 <div><p className="text-[#484f58] text-[10px] uppercase tracking-wider mb-1">Priority</p><div className="flex items-center gap-1.5"><PriIcon priority={selectedTask.priority} /><span className="text-[#b6c2cf]">{PRIORITY_META[selectedTask.priority]?.label}</span></div></div>
                 <div><p className="text-[#484f58] text-[10px] uppercase tracking-wider mb-1">Assignee</p>{selectedTask.assignee ? <div className="flex items-center gap-1.5"><Av name={selectedTask.assignee} size={20} /><span className="text-[#b6c2cf]">{selectedTask.assignee}</span></div> : <span className="text-[#484f58]">Unassigned</span>}</div>
                 <div><p className="text-[#484f58] text-[10px] uppercase tracking-wider mb-1">Story Points</p><span className="text-[#b6c2cf]">{selectedTask.storyPoints || "—"}</span></div>
-                {selectedTask.dueDate && <div><p className="text-[#484f58] text-[10px] uppercase tracking-wider mb-1">Due Date</p><span className="text-[#b6c2cf]">{new Date(selectedTask.dueDate).toLocaleDateString()}</span></div>}
-                {selectedTask.estimatedHours && <div><p className="text-[#484f58] text-[10px] uppercase tracking-wider mb-1">Estimated</p><span className="text-[#b6c2cf]">{selectedTask.estimatedHours}h</span></div>}
               </div>
               {selectedTask.description && <div className="mb-5"><p className="text-[#484f58] text-[10px] uppercase tracking-wider mb-1">Description</p><p className="text-[13px] text-[#b6c2cf] whitespace-pre-wrap leading-relaxed">{selectedTask.description}</p></div>}
               {selectedTask.labels?.length > 0 && <div className="mb-5 flex gap-1 flex-wrap">{selectedTask.labels.map(l => <span key={l} className="text-[10px] bg-[#0065ff]/10 text-[#4493f8] rounded-[2px] px-2 py-0.5">{l}</span>)}</div>}
-              {/* Comments */}
               <div className="border-t border-[#21262d] pt-4">
                 <p className="text-[10px] font-bold text-[#484f58] uppercase tracking-wider mb-3">Activity</p>
                 <div className="space-y-3 mb-3">
                   {selectedTask.comments.map(c => (
-                    <div key={c.id} className="flex gap-2.5">
-                      <Av name={c.authorName || "Admin"} size={24} />
-                      <div className="flex-1"><div className="flex items-center gap-2 mb-0.5"><span className="text-[12px] font-semibold text-[#e6edf3]">{c.authorName || "Admin"}</span><span className="text-[10px] text-[#484f58]">{timeAgo(c.createdAt)}</span></div><p className="text-[12px] text-[#b6c2cf]">{c.content}</p></div>
-                    </div>
+                    <div key={c.id} className="flex gap-2.5"><Av name={c.authorName || "Admin"} size={24} /><div className="flex-1"><div className="flex items-center gap-2 mb-0.5"><span className="text-[12px] font-semibold text-[#e6edf3]">{c.authorName || "Admin"}</span><span className="text-[10px] text-[#484f58]">{timeAgo(c.createdAt)}</span></div><p className="text-[12px] text-[#b6c2cf]">{c.content}</p></div></div>
                   ))}
                 </div>
-                <div className="flex gap-2">
-                  <input value={comment} onChange={e => setComment(e.target.value)} onKeyDown={e => e.key === "Enter" && sendComment()} placeholder="Add a comment…" className="flex-1 bg-[#0d1117] border border-[#30363d] rounded-[3px] px-3 py-2 text-[12px] text-[#e6edf3] placeholder-[#484f58] outline-none focus:border-[#0065ff]" />
-                  <button onClick={sendComment} disabled={busy || !comment.trim()} className="bg-[#0065ff] hover:bg-[#0054d4] disabled:opacity-50 text-white p-2 rounded-[3px]"><Send size={14} /></button>
-                </div>
+                <div className="flex gap-2"><input value={comment} onChange={e => setComment(e.target.value)} onKeyDown={e => e.key === "Enter" && sendComment()} placeholder="Add a comment…" className="flex-1 bg-[#0d1117] border border-[#30363d] rounded-[3px] px-3 py-2 text-[12px] text-[#e6edf3] placeholder-[#484f58] outline-none focus:border-[#0065ff]" /><button onClick={sendComment} disabled={busy || !comment.trim()} className="bg-[#0065ff] hover:bg-[#0054d4] disabled:opacity-50 text-white p-2 rounded-[3px]"><Send size={14} /></button></div>
               </div>
             </div>
           </div>
@@ -890,28 +711,20 @@ export default function AdminProjectDetail() {
             <div><p className="text-[10px] text-[#484f58] uppercase tracking-wider mb-1">Assignee</p><input value={bAssignee} onChange={e => setBAssignee(e.target.value)} placeholder="Name" className="w-full bg-[#0d1117] border border-[#30363d] rounded-[3px] px-2 py-1.5 text-[13px] text-[#e6edf3] placeholder-[#484f58] outline-none" /></div>
           </div>
           <textarea value={bSteps} onChange={e => setBSteps(e.target.value)} rows={3} placeholder="Steps to Reproduce" className="w-full bg-[#0d1117] border border-[#30363d] rounded-[3px] px-3 py-2 text-[13px] text-[#e6edf3] placeholder-[#484f58] outline-none resize-y" />
-          <div className="grid grid-cols-2 gap-3">
-            <div><p className="text-[10px] text-[#484f58] uppercase tracking-wider mb-1">Expected Behavior</p><textarea value={bExpected} onChange={e => setBExpected(e.target.value)} rows={2} className="w-full bg-[#0d1117] border border-[#30363d] rounded-[3px] px-2 py-1.5 text-[13px] text-[#e6edf3] outline-none resize-y" /></div>
-            <div><p className="text-[10px] text-[#484f58] uppercase tracking-wider mb-1">Actual Behavior</p><textarea value={bActual} onChange={e => setBActual(e.target.value)} rows={2} className="w-full bg-[#0d1117] border border-[#30363d] rounded-[3px] px-2 py-1.5 text-[13px] text-[#e6edf3] outline-none resize-y" /></div>
-          </div>
           <div className="grid grid-cols-3 gap-3">
             <div><p className="text-[10px] text-[#484f58] uppercase tracking-wider mb-1">Environment</p><input value={bEnv} onChange={e => setBEnv(e.target.value)} placeholder="e.g. Production" className="w-full bg-[#0d1117] border border-[#30363d] rounded-[3px] px-2 py-1.5 text-[13px] text-[#e6edf3] placeholder-[#484f58] outline-none" /></div>
             <div><p className="text-[10px] text-[#484f58] uppercase tracking-wider mb-1">Affected Version</p><input value={bAffVer} onChange={e => setBAffVer(e.target.value)} placeholder="e.g. v1.2.0" className="w-full bg-[#0d1117] border border-[#30363d] rounded-[3px] px-2 py-1.5 text-[13px] text-[#e6edf3] placeholder-[#484f58] outline-none" /></div>
-            <div><p className="text-[10px] text-[#484f58] uppercase tracking-wider mb-1">Affected Component</p><input value={bComponent} onChange={e => setBComponent(e.target.value)} placeholder="e.g. Auth Module" className="w-full bg-[#0d1117] border border-[#30363d] rounded-[3px] px-2 py-1.5 text-[13px] text-[#e6edf3] placeholder-[#484f58] outline-none" /></div>
+            <div><p className="text-[10px] text-[#484f58] uppercase tracking-wider mb-1">Component</p><input value={bComponent} onChange={e => setBComponent(e.target.value)} placeholder="e.g. Auth" className="w-full bg-[#0d1117] border border-[#30363d] rounded-[3px] px-2 py-1.5 text-[13px] text-[#e6edf3] placeholder-[#484f58] outline-none" /></div>
           </div>
           {bType === "VULNERABILITY" && <>
             <p className="text-[10px] font-bold text-[#904ee2] uppercase tracking-wider mt-2">Security Details</p>
             <div className="grid grid-cols-3 gap-3">
               <div><p className="text-[10px] text-[#484f58] uppercase tracking-wider mb-1">CVE ID</p><input value={bCveId} onChange={e => setBCveId(e.target.value)} placeholder="CVE-YYYY-XXXXX" className="w-full bg-[#0d1117] border border-[#30363d] rounded-[3px] px-2 py-1.5 text-[13px] text-[#e6edf3] placeholder-[#484f58] outline-none font-mono" /></div>
-              <div><p className="text-[10px] text-[#484f58] uppercase tracking-wider mb-1">CVSS Score</p><input type="number" step="0.1" min="0" max="10" value={bCvss} onChange={e => setBCvss(e.target.value)} placeholder="0.0 - 10.0" className="w-full bg-[#0d1117] border border-[#30363d] rounded-[3px] px-2 py-1.5 text-[13px] text-[#e6edf3] placeholder-[#484f58] outline-none" /></div>
+              <div><p className="text-[10px] text-[#484f58] uppercase tracking-wider mb-1">CVSS Score</p><input type="number" step="0.1" min="0" max="10" value={bCvss} onChange={e => setBCvss(e.target.value)} placeholder="0-10" className="w-full bg-[#0d1117] border border-[#30363d] rounded-[3px] px-2 py-1.5 text-[13px] text-[#e6edf3] placeholder-[#484f58] outline-none" /></div>
               <div><p className="text-[10px] text-[#484f58] uppercase tracking-wider mb-1">Exploitability</p><select value={bExploit} onChange={e => setBExploit(e.target.value)} className="w-full bg-[#0d1117] border border-[#30363d] rounded-[3px] px-2 py-1.5 text-[13px] text-[#e6edf3] outline-none"><option value="">Select…</option>{["UNPROVEN", "PROOF_OF_CONCEPT", "FUNCTIONAL", "HIGH"].map(v => <option key={v}>{v}</option>)}</select></div>
             </div>
             <div><p className="text-[10px] text-[#484f58] uppercase tracking-wider mb-1">Remediation Plan</p><textarea value={bRemediation} onChange={e => setBRemediation(e.target.value)} rows={3} placeholder="Describe the fix plan…" className="w-full bg-[#0d1117] border border-[#30363d] rounded-[3px] px-3 py-2 text-[13px] text-[#e6edf3] placeholder-[#484f58] outline-none resize-y" /></div>
           </>}
-          {(editBug || bStatus === "RESOLVED" || bStatus === "CLOSED") && <div className="grid grid-cols-2 gap-3">
-            <div><p className="text-[10px] text-[#484f58] uppercase tracking-wider mb-1">Fixed Version</p><input value={bFixVer} onChange={e => setBFixVer(e.target.value)} placeholder="e.g. v1.2.1" className="w-full bg-[#0d1117] border border-[#30363d] rounded-[3px] px-2 py-1.5 text-[13px] text-[#e6edf3] placeholder-[#484f58] outline-none" /></div>
-            <div><p className="text-[10px] text-[#484f58] uppercase tracking-wider mb-1">Resolution</p><textarea value={bResolution} onChange={e => setBResolution(e.target.value)} rows={2} placeholder="How was this resolved?" className="w-full bg-[#0d1117] border border-[#30363d] rounded-[3px] px-2 py-1.5 text-[13px] text-[#e6edf3] placeholder-[#484f58] outline-none resize-y" /></div>
-          </div>}
         </div>
         <div className="flex justify-end gap-2 mt-4"><button onClick={() => setBugDlg(false)} className="text-[#7d8590] hover:text-[#e6edf3] text-[13px] px-3 py-1.5">Cancel</button><button onClick={saveBug} disabled={busy || !bTitle.trim()} className="bg-[#0065ff] hover:bg-[#0054d4] disabled:opacity-50 text-white text-[13px] font-medium px-4 py-1.5 rounded-[3px]">{editBug ? "Save" : "Create"}</button></div>
       </Modal>}
@@ -927,7 +740,6 @@ export default function AdminProjectDetail() {
   );
 }
 
-/* ─── Reusable Modal ─── */
 function Modal({ title, onClose, children, small }: { title: string; onClose: () => void; children: React.ReactNode; small?: boolean }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
