@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, MenuItem, Switch, TextField, FormControlLabel, Alert } from "@mui/material";
-import { Plus, Pencil, Trash2, Users, FolderKanban, FileText, Receipt, Upload, X, Copy, CheckCircle2, Send, Link2, Check, XCircle, Eye, Download } from "lucide-react";
+import { Plus, Pencil, Trash2, Users, FolderKanban, FileText, Receipt, Upload, X, Copy, CheckCircle2, Send, Link2, Check, XCircle, Eye, Download, Bell, AlertTriangle } from "lucide-react";
 import { cmsApi } from "@/services/cmsApi";
 import { useUi } from "@/contexts/UiProvider";
 
@@ -686,9 +686,15 @@ export default function PortalAdmin({ csrf }: { csrf: string }) {
   // Main List View
   return (
     <>
-      <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
+      <div style={{ display: "flex", gap: 8, marginBottom: 16, alignItems: "center" }}>
         <Chip label="Clients" variant={view === "clients" ? "filled" : "outlined"} onClick={() => setView("clients")} color={view === "clients" ? "primary" : "default"} />
-        <Chip label="Projects" variant={view === "projects" ? "filled" : "outlined"} onClick={() => setView("projects")} color={view === "projects" ? "primary" : "default"} />
+        <Chip label={<span style={{ display: "flex", alignItems: "center", gap: 6 }}>Projects{(() => { const pending = projects.filter(p => p.workflow === "PENDING_APPROVAL").length; return pending > 0 ? <span style={{ background: "#ef4444", color: "#fff", borderRadius: "50%", width: 20, height: 20, display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 700 }}>{pending}</span> : null; })()}</span>} variant={view === "projects" ? "filled" : "outlined"} onClick={() => setView("projects")} color={view === "projects" ? "primary" : "default"} />
+        {projects.filter(p => p.workflow === "PENDING_APPROVAL").length > 0 && (
+          <div style={{ display: "flex", alignItems: "center", gap: 6, marginLeft: 8, background: "rgba(234,179,8,0.1)", border: "1px solid rgba(234,179,8,0.3)", borderRadius: 8, padding: "6px 12px", cursor: "pointer" }} onClick={() => setView("projects")}>
+            <Bell size={16} style={{ color: "#eab308" }} />
+            <span style={{ fontSize: 13, color: "#eab308", fontWeight: 600 }}>{projects.filter(p => p.workflow === "PENDING_APPROVAL").length} project request{projects.filter(p => p.workflow === "PENDING_APPROVAL").length > 1 ? "s" : ""} pending approval</span>
+          </div>
+        )}
       </div>
 
       {view === "clients" && <section className="cms-panel">
@@ -708,6 +714,31 @@ export default function PortalAdmin({ csrf }: { csrf: string }) {
       </section>}
 
       {view === "projects" && <section className="cms-panel">
+        {projects.filter(p => p.workflow === "PENDING_APPROVAL").length > 0 && (
+          <div style={{ background: "linear-gradient(135deg, rgba(234,179,8,0.08), rgba(239,68,68,0.06))", border: "1px solid rgba(234,179,8,0.25)", borderRadius: 12, padding: 16, marginBottom: 16 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
+              <div style={{ background: "rgba(234,179,8,0.15)", borderRadius: "50%", width: 32, height: 32, display: "flex", alignItems: "center", justifyContent: "center" }}><AlertTriangle size={18} style={{ color: "#eab308" }} /></div>
+              <div><h3 style={{ fontSize: 14, fontWeight: 700, margin: 0, color: "#eab308" }}>New Project Requests</h3><p style={{ fontSize: 12, margin: 0, opacity: 0.6 }}>{projects.filter(p => p.workflow === "PENDING_APPROVAL").length} project{projects.filter(p => p.workflow === "PENDING_APPROVAL").length > 1 ? "s" : ""} awaiting your review</p></div>
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              {projects.filter(p => p.workflow === "PENDING_APPROVAL").map(p => (
+                <div key={p.id} style={{ background: "rgba(0,0,0,0.15)", borderRadius: 8, padding: "10px 14px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                    <FolderKanban size={16} style={{ color: "#eab308" }} />
+                    <div>
+                      <p style={{ fontSize: 13, fontWeight: 600, margin: 0 }}>{p.name} <span style={{ opacity: 0.5, fontWeight: 400 }}>({p.code})</span></p>
+                      {p.members.length > 0 && <p style={{ fontSize: 11, margin: "2px 0 0", opacity: 0.5 }}>Requested by: {p.members.map(m => m.client.name).join(", ")}</p>}
+                    </div>
+                  </div>
+                  <div style={{ display: "flex", gap: 6 }}>
+                    <Button size="small" variant="contained" color="success" onClick={() => approveProjectById(p.id)} disabled={busy} sx={{ fontSize: 11, textTransform: "none", py: 0.5, px: 1.5 }} startIcon={<Check size={12} />}>Approve</Button>
+                    <Button size="small" variant="outlined" color="error" onClick={() => rejectProjectById(p.id)} disabled={busy} sx={{ fontSize: 11, textTransform: "none", py: 0.5, px: 1.5 }} startIcon={<XCircle size={12} />}>Reject</Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
         <div className="cms-toolbar">
           <div><h2>Client projects <span className="cms-count">{projects.length}</span></h2><p>Manage projects, assign clients, track tasks and invoices.</p></div>
           <Button variant="contained" startIcon={<Plus size={16} />} onClick={openNewProject}>New project</Button>
