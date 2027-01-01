@@ -17,7 +17,7 @@ services:
     depends_on: [frontend, backend]
   frontend:
     build: ./frontend
-    environment: ["API_INTERNAL_URL=http://backend:4000"]
+    environment: ["API_INTERNAL_URL=http://backend:4000", "SITE_URL=${SITE_URL:-}"]
     ports: ["4001:4001"]
     depends_on: [backend]
   backend:

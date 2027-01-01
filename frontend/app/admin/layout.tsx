@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { adminFontCss } from "@/lib/adminFonts";
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const jar = await cookies();
   const response = await fetch(
@@ -9,5 +10,5 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   if (!response.ok) redirect("/login");
   const user = await response.json();
   if (!user.roles.includes("SUPER_ADMIN")) redirect("/");
-  return <>{children}</>;
+  return <><style dangerouslySetInnerHTML={{ __html: adminFontCss }} />{children}</>;
 }

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { BrandLogo } from '@/components/shared/BrandLogo';
+import { adminFontCss } from '@/lib/adminFonts';
 import "./auth.css";
 
 export const metadata: Metadata = {
@@ -15,6 +16,7 @@ export default function AuthLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <main className="auth-shell auth-workspace">
+      <style dangerouslySetInnerHTML={{ __html: adminFontCss }} />
       <header className="auth-layout-header">
         <Link className="auth-brand" href="/" aria-label="S3O Labs home">
           <BrandLogo variant="full" decorative priority />

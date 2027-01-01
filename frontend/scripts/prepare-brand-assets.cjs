@@ -30,12 +30,15 @@ async function main() {
   const icon = await sharp(path.join(originals, 's3olabs-icon.png')).trim().toBuffer();
   await sharp(icon).resize({ height: 256 }).webp({ quality: 95, alphaQuality: 100 }).toFile(path.join(output, 's3olabs-icon.webp'));
   await sharp(icon).resize({ height: 768 }).webp({ quality: 95, alphaQuality: 100 }).toFile(path.join(output, 's3olabs-icon-large.webp'));
+  // The full width, and two smaller copies for the sizes the logos are shown at (see BrandLogo.tsx).
   for (const name of ['wordmark', 'full']) {
-    await sharp(path.join(originals, `s3olabs-${name}.png`))
-      .trim()
-      .resize({ width: 1200, withoutEnlargement: true })
-      .webp({ quality: 95, alphaQuality: 100 })
-      .toFile(path.join(output, `s3olabs-${name}.webp`));
+    for (const width of [1200, 720, 480]) {
+      await sharp(path.join(originals, `s3olabs-${name}.png`))
+        .trim()
+        .resize({ width, withoutEnlargement: true })
+        .webp({ quality: 95, alphaQuality: 100 })
+        .toFile(path.join(output, `s3olabs-${name}${width === 1200 ? '' : '-' + width}.webp`));
+    }
   }
 
   async function square(size, background = { r: 0, g: 0, b: 0, alpha: 0 }) {

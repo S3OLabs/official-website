@@ -18,19 +18,16 @@ export function UiProvider({children}:{children:React.ReactNode}) {
   const [confirmOptions,setConfirmOptions]=useState<ConfirmOptions>({});
   const resolver=useRef<((value:boolean)=>void)|null>(null);
   const [mounted,setMounted]=useState(false);
-  const [darkMode,setDarkMode]=useState(true);
+  const [darkMode,setDarkMode]=useState(false);
 
+  // The public website is light unless the visitor chose dark; the admin and sign-in pages style themselves.
   useEffect(()=>{
     setMounted(true);
     try {
-      const saved = localStorage.getItem('s3olabs-theme');
-      if (saved === 'light') {
-        setDarkMode(false);
-        document.documentElement.removeAttribute('data-theme');
-      } else {
-        setDarkMode(true);
-        document.documentElement.setAttribute('data-theme', 'dark');
-      }
+      const dark = localStorage.getItem('s3olabs-theme') === 'dark';
+      setDarkMode(dark);
+      if (dark) document.documentElement.setAttribute('data-theme', 'dark');
+      else document.documentElement.removeAttribute('data-theme');
     } catch {}
   },[]);
 

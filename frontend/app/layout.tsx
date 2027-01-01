@@ -1,33 +1,27 @@
 import type { Metadata } from 'next';
-import { Inter, Plus_Jakarta_Sans } from 'next/font/google';
+/* Order matters: the public website's component styles come first so Tailwind utilities can refine them. */
+import '../styles/site.css';
 import '../styles/globals.css';
 import { UiProvider } from '@/contexts/UiProvider';
-import { BRAND_SLOGAN } from '@/lib/brand';
 
-const inter = Inter({ subsets: ['latin'], variable: '--font-dm' });
-const jakarta = Plus_Jakarta_Sans({ subsets: ['latin'], variable: '--font-space', weight: ['500', '600', '700', '800'] });
+/* Route groups add their own metadata: the public website in app/(site), the sign-in pages in app/(auth). */
 export const metadata: Metadata = {
-  title: { template: '%s | S3O Labs', default: `S3O Labs — ${BRAND_SLOGAN}` },
-  description: `${BRAND_SLOGAN}. S3O Labs turns business strategy into software solutions that deliver meaningful results.`,
-  keywords: ['software development', 'web design', 'digital agency', 'S3O Labs'],
-  openGraph: {
-    type: 'website',
-    locale: 'en_US',
-    siteName: 'S3O Labs',
-    title: `S3O Labs — ${BRAND_SLOGAN}`,
-    description: BRAND_SLOGAN,
-  },
+  title: { template: '%s | S3O Labs', default: 'S3O Labs' },
+  applicationName: 'S3O Labs',
 };
 
-const themeScript = `(function(){try{var t=localStorage.getItem('s3olabs-theme');if(t!=='light')document.documentElement.setAttribute('data-theme','dark')}catch(e){document.documentElement.setAttribute('data-theme','dark')}})()`;
+/* Runs before first paint. It marks that scripts are available (scroll reveals only hide content
+   when they can show it again) and restores a saved dark theme for the public website. If the
+   page scripts never start, the mark is removed so nothing stays hidden. */
+const bootScript = `(function(){var d=document.documentElement;d.classList.add('js');try{if(localStorage.getItem('s3olabs-theme')==='dark')d.setAttribute('data-theme','dark')}catch(e){}setTimeout(function(){if(!window.__s3oReady)d.classList.remove('js')},6000)})()`;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" data-theme="dark" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script dangerouslySetInnerHTML={{ __html: bootScript }} />
       </head>
-      <body className={`${inter.variable} ${jakarta.variable}`}>
+      <body>
         <UiProvider>{children}</UiProvider>
       </body>
     </html>
