@@ -8,3 +8,5 @@ backend/uploads/
 coverage/
 *.log
 admin-credentials.local.txt
+.vercel
+.env*

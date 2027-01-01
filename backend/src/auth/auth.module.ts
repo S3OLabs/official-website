@@ -3,4 +3,5 @@ import { AuthController, AccessService, ContentController, ContactsController } 
 import { ProfileController } from './profile.controller';
 import { PrismaService } from '../prisma.service';
 import { CmsController, PublicCmsController, CmsGuard } from '../cms.controller';
-@Module({ controllers: [AuthController, ContentController, ContactsController, ProfileController, CmsController, PublicCmsController], providers: [PrismaService, AccessService, CmsGuard] }) export class AuthModule {}
+import { PortalController, AdminPortalController } from '../portal.controller';
+@Module({ controllers: [AuthController, ContentController, ContactsController, ProfileController, CmsController, PublicCmsController, PortalController, AdminPortalController], providers: [PrismaService, AccessService, CmsGuard] }) export class AuthModule {}

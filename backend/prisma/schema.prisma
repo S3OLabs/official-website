@@ -262,6 +262,209 @@ model MediaAsset {
   createdAt DateTime @default(now())
 }
 
+model Testimonial {
+  id        String   @id @default(uuid())
+  name      String
+  role      String   @default("")
+  company   String   @default("")
+  quote     String
+  rating    Int      @default(5)
+  image     String   @default("")
+  visible   Boolean  @default(false)
+  sortOrder Int      @default(0)
+  inviteId  String?
+  invite    TestimonialInvite? @relation(fields: [inviteId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model TestimonialInvite {
+  id           String        @id @default(uuid())
+  token        String        @unique @default(uuid())
+  clientName   String
+  clientEmail  String        @default("")
+  used         Boolean       @default(false)
+  expiresAt    DateTime
+  createdAt    DateTime      @default(now())
+  testimonials Testimonial[]
+}
+
+// ─── Client Portal ───
+
+model Client {
+  id                String          @id @default(uuid())
+  email             String          @unique
+  passwordHash      String
+  name              String
+  company           String          @default("")
+  phone             String          @default("")
+  avatar            String          @default("")
+  mustChangePassword Boolean        @default(true)
+  status            AccountStatus   @default(ACTIVE)
+  lastLoginAt       DateTime?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  sessions          ClientSession[]
+  projects          ClientProjectAccess[]
+  comments          TaskComment[]
+  activities        ProjectActivity[]
+}
+
+model ClientSession {
+  id        String   @id @default(uuid())
+  clientId  String
+  token     String   @unique @default(uuid())
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  @@index([clientId])
+}
+
+model ClientProject {
+  id          String    @id @default(uuid())
+  name        String
+  code        String    @unique
+  description String    @default("")
+  status      String    @default("ACTIVE")
+  priority    String    @default("MEDIUM")
+  startDate   DateTime?
+  dueDate     DateTime?
+  budget      Float?
+  progress    Int       @default(0)
+  image       String    @default("")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  members     ClientProjectAccess[]
+  milestones  ProjectMilestone[]
+  tasks       ProjectTask[]
+  documents   ProjectDocument[]
+  invoices    Invoice[]
+  activities  ProjectActivity[]
+}
+
+model ClientProjectAccess {
+  clientId  String
+  projectId String
+  role      String   @default("VIEWER")
+  client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  project   ClientProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  @@id([clientId, projectId])
+}
+
+model ProjectMilestone {
+  id        String    @id @default(uuid())
+  projectId String
+  title     String
+  description String  @default("")
+  status    String    @default("PENDING")
+  dueDate   DateTime?
+  sortOrder Int       @default(0)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  project   ClientProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tasks     ProjectTask[]
+  @@index([projectId])
+}
+
+model ProjectTask {
+  id          String    @id @default(uuid())
+  projectId   String
+  milestoneId String?
+  title       String
+  description String    @default("")
+  type        String    @default("TASK")
+  status      String    @default("TODO")
+  priority    String    @default("MEDIUM")
+  assignee    String    @default("")
+  reporter    String    @default("")
+  labels      String[]  @default([])
+  dueDate     DateTime?
+  estimatedHours Float?
+  actualHours    Float?
+  sortOrder   Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  project     ClientProject    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  milestone   ProjectMilestone? @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
+  comments    TaskComment[]
+  @@index([projectId, status])
+  @@index([milestoneId])
+}
+
+model TaskComment {
+  id        String   @id @default(uuid())
+  taskId    String
+  clientId  String?
+  adminId   String?
+  authorName String  @default("")
+  content   String
+  createdAt DateTime @default(now())
+  task      ProjectTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  client    Client?  @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  @@index([taskId])
+}
+
+model ProjectDocument {
+  id        String   @id @default(uuid())
+  projectId String
+  name      String
+  type      String   @default("OTHER")
+  fileKey   String
+  fileUrl   String
+  mimeType  String   @default("")
+  size      Int      @default(0)
+  required  Boolean  @default(false)
+  version   Int      @default(1)
+  uploadedBy String  @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  project   ClientProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  @@index([projectId])
+}
+
+model Invoice {
+  id          String    @id @default(uuid())
+  projectId   String
+  number      String    @unique
+  status      String    @default("DRAFT")
+  issueDate   DateTime  @default(now())
+  dueDate     DateTime
+  subtotal    Float     @default(0)
+  tax         Float     @default(0)
+  total       Float     @default(0)
+  currency    String    @default("USD")
+  notes       String    @default("")
+  paidAt      DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  project     ClientProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  items       InvoiceItem[]
+  @@index([projectId])
+}
+
+model InvoiceItem {
+  id          String @id @default(uuid())
+  invoiceId   String
+  description String
+  quantity    Float  @default(1)
+  rate        Float  @default(0)
+  amount      Float  @default(0)
+  invoice     Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+}
+
+model ProjectActivity {
+  id        String   @id @default(uuid())
+  projectId String
+  clientId  String?
+  adminName String   @default("")
+  action    String
+  detail    String   @default("")
+  createdAt DateTime @default(now())
+  project   ClientProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  client    Client?  @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  @@index([projectId, createdAt])
+}
+
 model ActivityLog {
   id        String   @id @default(uuid())
   actorId   String?

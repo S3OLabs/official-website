@@ -24,6 +24,21 @@ import { Request, Response } from "express";
 import { randomUUID } from "crypto";
 import { mkdir, readFile, unlink, writeFile } from "fs/promises";
 import { join } from "path";
+import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
+
+function getS3(): S3Client | null {
+  if (!process.env.AWS_ENDPOINT_URL_S3) return null;
+  return new S3Client({
+    region: process.env.AWS_REGION || "us-east-2",
+    endpoint: process.env.AWS_ENDPOINT_URL_S3,
+    credentials: {
+      accessKeyId: process.env.AWS_ACCESS_KEY_ID || "",
+      secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY || "",
+    },
+    forcePathStyle: true,
+  });
+}
+const s3Bucket = () => process.env.S3_BUCKET || "media";
 // Lazy-load sharp to avoid crash when AppLocker blocks the native .node binary.
 let _sharp: typeof import("sharp").default | null = null;
 function getSharp() {
@@ -55,6 +70,19 @@ export class CmsGuard implements CanActivate {
 }
 type AdminRequest = Request & { adminSession: { user: { id: string } } };
 const mediaFolder = () => process.env.UPLOAD_DIR || "/app/uploads";
+function testimonialData(body: Record<string, unknown>) {
+  const name = textField(String(body.name || ""), 200);
+  if (!name.trim()) throw new BadRequestException("Name is required");
+  const role = textField(String(body.role || ""), 200);
+  const company = textField(String(body.company || ""), 200);
+  const quote = textField(String(body.quote || ""), 2000);
+  if (!quote.trim()) throw new BadRequestException("Quote is required");
+  const rating = Math.min(5, Math.max(0, Number(body.rating) || 0));
+  const image = textField(String(body.image || ""), 2000);
+  const visible = body.visible === true;
+  const sortOrder = Number(body.sortOrder) || 0;
+  return { name, role, company, quote, rating, image, visible, sortOrder };
+}
 const moduleName = (value: string) => {
   if (!["projects", "blog", "services"].includes(value))
     throw new NotFoundException();
@@ -401,8 +429,18 @@ export class CmsController {
     const id = randomUUID(),
       key = id + ext,
       url = "/api/v1/media/" + id;
-    await mkdir(mediaFolder(), { recursive: true });
-    await writeFile(join(mediaFolder(), key), buffer, { flag: "wx" });
+    const s3 = getS3();
+    if (s3) {
+      await s3.send(new PutObjectCommand({
+        Bucket: s3Bucket(),
+        Key: key,
+        Body: buffer,
+        ContentType: mimeType,
+      }));
+    } else {
+      await mkdir(mediaFolder(), { recursive: true });
+      await writeFile(join(mediaFolder(), key), buffer, { flag: "wx" });
+    }
     try {
       return await this.db.$transaction(async (tx) => {
         const asset = await tx.mediaAsset.create({
@@ -419,7 +457,12 @@ export class CmsController {
         return asset;
       });
     } catch (e) {
-      await unlink(join(mediaFolder(), key)).catch(() => {});
+      const s3c = getS3();
+      if (s3c) {
+        await s3c.send(new DeleteObjectCommand({ Bucket: s3Bucket(), Key: key })).catch(() => {});
+      } else {
+        await unlink(join(mediaFolder(), key)).catch(() => {});
+      }
       throw e;
     }
   }
@@ -451,7 +494,140 @@ export class CmsController {
         },
       });
     });
-    await unlink(join(mediaFolder(), asset.key)).catch(() => {});
+    const s3c = getS3();
+    if (s3c) {
+      await s3c.send(new DeleteObjectCommand({ Bucket: s3Bucket(), Key: asset.key })).catch(() => {});
+    } else {
+      await unlink(join(mediaFolder(), asset.key)).catch(() => {});
+    }
+    return { ok: true };
+  }
+
+  // --- Testimonials CRUD ---
+  @Get("testimonials")
+  async testimonials(@Query("page") page = "1") {
+    const p = pageNumber(page);
+    const [items, total] = await Promise.all([
+      this.db.testimonial.findMany({
+        orderBy: { sortOrder: "asc" },
+        skip: (p - 1) * 20,
+        take: 20,
+        include: { invite: { select: { clientName: true, clientEmail: true } } },
+      }),
+      this.db.testimonial.count(),
+    ]);
+    return { items, total, page: p, pageSize: 20 };
+  }
+
+  @Post("testimonials")
+  async createTestimonial(@Body() body: Record<string, unknown>, @Req() req: AdminRequest) {
+    const data = testimonialData(body);
+    const item = await this.db.testimonial.create({ data });
+    await this.db.activityLog.create({
+      data: { actorId: req.adminSession.user.id, action: "TESTIMONIAL_CREATED", resource: item.id, result: "SUCCESS" },
+    });
+    return item;
+  }
+
+  @Put("testimonials/:id")
+  async updateTestimonial(@Param("id") id: string, @Body() body: Record<string, unknown>, @Req() req: AdminRequest) {
+    const existing = await this.db.testimonial.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException();
+    const data = testimonialData(body);
+    const item = await this.db.testimonial.update({ where: { id }, data });
+    await this.db.activityLog.create({
+      data: { actorId: req.adminSession.user.id, action: "TESTIMONIAL_UPDATED", resource: item.id, result: "SUCCESS" },
+    });
+    return item;
+  }
+
+  @Delete("testimonials/:id")
+  async deleteTestimonial(@Param("id") id: string, @Req() req: AdminRequest) {
+    const existing = await this.db.testimonial.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException();
+    await this.db.testimonial.delete({ where: { id } });
+    await this.db.activityLog.create({
+      data: { actorId: req.adminSession.user.id, action: "TESTIMONIAL_DELETED", resource: id, result: "SUCCESS" },
+    });
+    return { ok: true };
+  }
+
+  @Put("testimonials/:id/visibility")
+  async toggleTestimonialVisibility(@Param("id") id: string, @Body() body: Record<string, unknown>, @Req() req: AdminRequest) {
+    const existing = await this.db.testimonial.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException();
+    const visible = body.visible === true;
+    const item = await this.db.testimonial.update({ where: { id }, data: { visible } });
+    await this.db.activityLog.create({
+      data: { actorId: req.adminSession.user.id, action: "TESTIMONIAL_UPDATED", resource: item.id, result: "SUCCESS" },
+    });
+    return item;
+  }
+
+  // --- Testimonial Invites ---
+  @Get("testimonial-invites")
+  async listInvites(@Query("page") page = "1") {
+    const p = pageNumber(page);
+    const [items, total] = await Promise.all([
+      this.db.testimonialInvite.findMany({
+        orderBy: { createdAt: "desc" },
+        skip: (p - 1) * 20,
+        take: 20,
+        include: { testimonials: { select: { id: true, name: true } } },
+      }),
+      this.db.testimonialInvite.count(),
+    ]);
+    return { items, total, page: p, pageSize: 20 };
+  }
+
+  @Post("testimonial-invites")
+  async createInvite(@Body() body: Record<string, unknown>, @Req() req: AdminRequest) {
+    const clientName = textField(String(body.clientName || ""), 200);
+    if (!clientName.trim()) throw new BadRequestException("Client name is required");
+    const clientEmail = textField(String(body.clientEmail || ""), 200);
+    const expiresInDays = Math.min(Math.max(Number(body.expiresInDays) || 7, 1), 90);
+    const expiresAt = new Date(Date.now() + expiresInDays * 86400000);
+    const invite = await this.db.testimonialInvite.create({
+      data: { clientName, clientEmail, expiresAt },
+    });
+    await this.db.activityLog.create({
+      data: { actorId: req.adminSession.user.id, action: "TESTIMONIAL_INVITE_CREATED", resource: invite.id, result: "SUCCESS" },
+    });
+    return invite;
+  }
+
+  @Put("testimonial-invites/:id")
+  async updateInvite(@Param("id") id: string, @Body() body: Record<string, unknown>, @Req() req: AdminRequest) {
+    const existing = await this.db.testimonialInvite.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException();
+    const data: Record<string, unknown> = {};
+    if (body.clientName !== undefined) data.clientName = textField(String(body.clientName), 200);
+    if (body.clientEmail !== undefined) data.clientEmail = textField(String(body.clientEmail), 200);
+    if (body.expiresAt !== undefined) {
+      const d = new Date(String(body.expiresAt));
+      if (isNaN(d.getTime())) throw new BadRequestException("Invalid date");
+      data.expiresAt = d;
+    }
+    if (body.expiresInDays !== undefined) {
+      const days = Math.min(Math.max(Number(body.expiresInDays) || 7, 1), 90);
+      data.expiresAt = new Date(Date.now() + days * 86400000);
+    }
+    if (body.used === false && existing.used) data.used = false;
+    const invite = await this.db.testimonialInvite.update({ where: { id }, data });
+    await this.db.activityLog.create({
+      data: { actorId: req.adminSession.user.id, action: "TESTIMONIAL_INVITE_UPDATED", resource: invite.id, result: "SUCCESS" },
+    });
+    return invite;
+  }
+
+  @Delete("testimonial-invites/:id")
+  async deleteInvite(@Param("id") id: string, @Req() req: AdminRequest) {
+    const existing = await this.db.testimonialInvite.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException();
+    await this.db.testimonialInvite.delete({ where: { id } });
+    await this.db.activityLog.create({
+      data: { actorId: req.adminSession.user.id, action: "TESTIMONIAL_INVITE_DELETED", resource: id, result: "SUCCESS" },
+    });
     return { ok: true };
   }
 }
@@ -521,12 +697,94 @@ export class PublicCmsController {
     if (!item) throw new NotFoundException();
     return item;
   }
+  @Get("content/testimonials") async publicTestimonials() {
+    return this.db.testimonial.findMany({
+      where: { visible: true },
+      orderBy: { sortOrder: "asc" },
+      select: { id: true, name: true, role: true, company: true, quote: true, rating: true, image: true },
+    });
+  }
+
+  @Get("testimonial-invite/:token") async getInvite(@Param("token") token: string) {
+    if (!/^[a-f0-9-]{36}$/.test(token)) throw new NotFoundException();
+    const invite = await this.db.testimonialInvite.findUnique({ where: { token } });
+    if (!invite) throw new NotFoundException("This feedback link is not valid.");
+    if (invite.used) throw new BadRequestException("This feedback link has already been used. Thank you for your response!");
+    if (invite.expiresAt < new Date()) throw new BadRequestException("This feedback link has expired. Please contact us for a new one.");
+    return { clientName: invite.clientName, clientEmail: invite.clientEmail };
+  }
+
+  @Post("testimonial-invite/:token/submit")
+  @UseInterceptors(
+    FileInterceptor("image", { limits: { fileSize: 5 * 1024 * 1024, files: 1 } }),
+  )
+  async submitTestimonial(
+    @Param("token") token: string,
+    @UploadedFile() file: { buffer: Buffer; mimetype: string } | undefined,
+    @Body() body: Record<string, unknown>,
+  ) {
+    if (!/^[a-f0-9-]{36}$/.test(token)) throw new NotFoundException();
+    const invite = await this.db.testimonialInvite.findUnique({ where: { token } });
+    if (!invite) throw new NotFoundException("This feedback link is not valid.");
+    if (invite.used) throw new BadRequestException("This feedback link has already been used.");
+    if (invite.expiresAt < new Date()) throw new BadRequestException("This feedback link has expired.");
+
+    const name = textField(String(body.name || ""), 200);
+    if (!name.trim()) throw new BadRequestException("Name is required");
+    const role = textField(String(body.role || ""), 200);
+    const company = textField(String(body.company || ""), 200);
+    const quote = textField(String(body.quote || ""), 2000);
+    if (!quote.trim()) throw new BadRequestException("Feedback is required");
+    const rating = Math.min(5, Math.max(0, Number(body.rating) || 5));
+
+    let imageUrl = "";
+    if (file && ["image/png", "image/jpeg", "image/webp"].includes(file.mimetype)) {
+      let buffer: Buffer;
+      let mimeType = "image/webp";
+      let ext = ".webp";
+      try {
+        const img = getSharp()(file.buffer, { limitInputPixels: 24000000 });
+        buffer = await img.rotate().resize({ width: 400, height: 400, fit: "cover" }).webp({ quality: 85 }).toBuffer();
+      } catch {
+        buffer = file.buffer;
+        mimeType = file.mimetype;
+        ext = mimeType === "image/png" ? ".png" : mimeType === "image/webp" ? ".webp" : ".jpg";
+      }
+      const id = randomUUID(), key = id + ext;
+      const s3 = getS3();
+      if (s3) {
+        await s3.send(new PutObjectCommand({ Bucket: s3Bucket(), Key: key, Body: buffer, ContentType: mimeType }));
+      } else {
+        await mkdir(mediaFolder(), { recursive: true });
+        await writeFile(join(mediaFolder(), key), buffer, { flag: "wx" });
+      }
+      await this.db.mediaAsset.create({ data: { id, key, url: "/api/v1/media/" + id, mimeType, size: buffer.length } });
+      imageUrl = "/api/v1/media/" + id;
+    }
+
+    const testimonial = await this.db.testimonial.create({
+      data: { name, role, company, quote, rating, image: imageUrl, visible: false, inviteId: invite.id },
+    });
+    await this.db.testimonialInvite.update({ where: { id: invite.id }, data: { used: true } });
+    await this.db.activityLog.create({
+      data: { action: "TESTIMONIAL_SUBMITTED", resource: testimonial.id, result: "SUCCESS" },
+    });
+    return { ok: true, message: "Thank you for your feedback!" };
+  }
+
   @Get("media/:id") async media(@Param("id") id: string, @Res() res: Response) {
     if (!/^[a-f0-9-]{36}$/.test(id)) throw new NotFoundException();
     const asset = await this.db.mediaAsset.findUnique({ where: { id } });
     if (!asset) throw new NotFoundException();
     try {
-      const buffer = await readFile(join(mediaFolder(), asset.key));
+      const s3 = getS3();
+      let buffer: Buffer;
+      if (s3) {
+        const resp = await s3.send(new GetObjectCommand({ Bucket: s3Bucket(), Key: asset.key }));
+        buffer = Buffer.from(await resp.Body!.transformToByteArray());
+      } else {
+        buffer = await readFile(join(mediaFolder(), asset.key));
+      }
       res
         .set({
           "Content-Type": asset.mimeType || "image/webp",

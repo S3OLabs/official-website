@@ -1,7 +1,8 @@
 "use client";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode, lazy, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSelectedLayoutSegment } from "next/navigation";
+const PortalAdmin = lazy(() => import("./PortalAdmin"));
 import {
   Alert,
   Avatar,
@@ -14,6 +15,7 @@ import {
   DialogTitle,
   FormControlLabel,
   IconButton,
+  MenuItem,
   Switch,
   TextField,
   ThemeProvider,
@@ -97,6 +99,7 @@ const navigation = [
   { id: "contacts", label: "Messages", icon: Inbox },
   { id: "settings", label: "Site Settings", icon: Settings },
   { id: "activity", label: "Activity Log", icon: Activity },
+  { id: "portal", label: "Client Portal", icon: Globe, group: "Portal" },
 ];
 const descriptions: Record<string, string> = {
   dashboard: "A clear view of your website and everything behind it.",
@@ -117,6 +120,7 @@ const descriptions: Record<string, string> = {
   profile: "Manage your superadmin email and password.",
   analytics: "Website traffic, engagement and performance.",
   contacts: "Messages from your contact form.",
+  portal: "Manage client accounts, projects, tasks, documents, and invoices.",
 };
 export default function AdminConsole({
   children,
@@ -724,6 +728,12 @@ export default function AdminConsole({
               {content && module === "contacts" && (
                 <ContactsPanel />
               )}
+              {content && module === "testimonials" && (
+                <>
+                <TestimonialsPanel csrf={csrf} />
+                <details className="cms-panel cms-introduction-editor"><summary>Section introduction</summary><SiteEditor module={module} content={content} change={change} csrf={csrf} busy={busy} save={publish} dirty={dirty}/></details>
+                </>
+              )}
               {content && module === "team" && (
                 <TeamPanel csrf={csrf} />
               )}
@@ -744,6 +754,9 @@ export default function AdminConsole({
                   </div>
                   <ActivityFeed logs={logs} />
                 </section>
+              )}
+              {module === "portal" && (
+                <Suspense fallback={<div className="cms-loading"><CircularProgress /><p>Loading portal…</p></div>}><PortalAdmin csrf={csrf} /></Suspense>
               )}
               </>}
             </div>
@@ -975,6 +988,304 @@ function TeamPanel({ csrf }: { csrf: string }) {
         </form>
       </Dialog>
     </section>
+  );
+}
+
+interface TestimonialRecord {
+  id: string; name: string; role: string; company: string; quote: string;
+  rating: number; image: string; visible: boolean; sortOrder: number;
+  inviteId: string | null; createdAt: string;
+  invite?: { clientName: string; clientEmail: string } | null;
+}
+interface InviteRecord {
+  id: string; token: string; clientName: string; clientEmail: string;
+  used: boolean; expiresAt: string; createdAt: string;
+  testimonials: { id: string; name: string }[];
+}
+
+function TestimonialsPanel({ csrf }: { csrf: string }) {
+  const { notify, confirm: confirmDialog } = useUi();
+  const [items, setItems] = useState<TestimonialRecord[]>([]);
+  const [invites, setInvites] = useState<InviteRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [item, setItem] = useState<TestimonialRecord | null>(null);
+  const [changed, setChanged] = useState(false);
+  const [tab, setTab] = useState<"testimonials" | "invites">("testimonials");
+  const [inviteDialog, setInviteDialog] = useState(false);
+  const [inviteName, setInviteName] = useState("");
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteDays, setInviteDays] = useState("7");
+  const [copiedId, setCopiedId] = useState("");
+  const [editInvite, setEditInvite] = useState<InviteRecord | null>(null);
+  const [editExpiry, setEditExpiry] = useState("");
+  const empty: TestimonialRecord = { id: "", name: "", role: "", company: "", quote: "", rating: 5, image: "", visible: false, sortOrder: 0, inviteId: null, createdAt: "" };
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [t, inv] = await Promise.all([
+        cmsApi<{ items: TestimonialRecord[] }>("admin/testimonials"),
+        cmsApi<{ items: InviteRecord[] }>("admin/testimonial-invites"),
+      ]);
+      setItems(t.items);
+      setInvites(inv.items);
+    } catch (e) { notify((e as Error).message, "error"); } finally { setLoading(false); }
+  }, [notify]);
+  useEffect(() => { load(); }, [load]);
+
+  function edit(record: TestimonialRecord) { setItem(structuredClone(record)); setChanged(false); }
+  async function close() {
+    if (busy) return;
+    if (changed && !(await confirmDialog("Discard changes?", { title: "Unsaved changes", confirmLabel: "Discard" }))) return;
+    setItem(null); setChanged(false);
+  }
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    if (!item) return;
+    setBusy(true);
+    try {
+      await cmsApi("admin/testimonials" + (item.id ? "/" + item.id : ""), { method: item.id ? "PUT" : "POST", body: JSON.stringify(item) }, csrf);
+      notify(item.id ? "Testimonial updated." : "Testimonial added.", "success");
+      setItem(null); setChanged(false); await load();
+    } catch (e) { notify((e as Error).message, "error"); } finally { setBusy(false); }
+  }
+  async function remove(record: TestimonialRecord) {
+    if (!(await confirmDialog('Delete testimonial from "' + record.name + '"?'))) return;
+    setBusy(true);
+    try {
+      await cmsApi("admin/testimonials/" + record.id, { method: "DELETE" }, csrf);
+      notify("Deleted.", "success"); await load();
+    } catch (e) { notify((e as Error).message, "error"); } finally { setBusy(false); }
+  }
+  async function toggleVis(record: TestimonialRecord) {
+    setBusy(true);
+    try {
+      await cmsApi("admin/testimonials/" + record.id + "/visibility", { method: "PUT", body: JSON.stringify({ visible: !record.visible }) }, csrf);
+      notify(record.visible ? "Hidden from homepage." : "Now visible on homepage.", "success"); await load();
+    } catch (e) { notify((e as Error).message, "error"); } finally { setBusy(false); }
+  }
+  async function createInvite(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await cmsApi("admin/testimonial-invites", { method: "POST", body: JSON.stringify({ clientName: inviteName, clientEmail: inviteEmail, expiresInDays: Number(inviteDays) || 7 }) }, csrf);
+      notify("Invite created. Copy the link and share it with your client.", "success");
+      setInviteDialog(false); setInviteName(""); setInviteEmail(""); setInviteDays("7"); await load();
+    } catch (e) { notify((e as Error).message, "error"); } finally { setBusy(false); }
+  }
+  async function deleteInvite(inv: InviteRecord) {
+    if (!(await confirmDialog('Delete invite for "' + inv.clientName + '"?'))) return;
+    setBusy(true);
+    try {
+      await cmsApi("admin/testimonial-invites/" + inv.id, { method: "DELETE" }, csrf);
+      notify("Invite deleted.", "success"); await load();
+    } catch (e) { notify((e as Error).message, "error"); } finally { setBusy(false); }
+  }
+  function openEditInvite(inv: InviteRecord) {
+    setEditInvite(inv);
+    setEditExpiry(new Date(inv.expiresAt).toISOString().slice(0, 10));
+  }
+  async function updateInviteExpiry(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editInvite) return;
+    setBusy(true);
+    try {
+      await cmsApi("admin/testimonial-invites/" + editInvite.id, { method: "PUT", body: JSON.stringify({ expiresAt: new Date(editExpiry).toISOString() }) }, csrf);
+      notify("Invite expiry updated.", "success");
+      setEditInvite(null); await load();
+    } catch (e) { notify((e as Error).message, "error"); } finally { setBusy(false); }
+  }
+  async function extendInvite(inv: InviteRecord, days: number) {
+    setBusy(true);
+    try {
+      await cmsApi("admin/testimonial-invites/" + inv.id, { method: "PUT", body: JSON.stringify({ expiresInDays: days }) }, csrf);
+      notify(`Invite extended by ${days} days.`, "success"); await load();
+    } catch (e) { notify((e as Error).message, "error"); } finally { setBusy(false); }
+  }
+  async function resetInvite(inv: InviteRecord) {
+    if (!(await confirmDialog("Reset this invite so the client can use it again?"))) return;
+    setBusy(true);
+    try {
+      await cmsApi("admin/testimonial-invites/" + inv.id, { method: "PUT", body: JSON.stringify({ used: false, expiresInDays: 7 }) }, csrf);
+      notify("Invite reset. The client can use the link again.", "success"); await load();
+    } catch (e) { notify((e as Error).message, "error"); } finally { setBusy(false); }
+  }
+  function copyLink(inv: InviteRecord) {
+    const url = window.location.origin + "/feedback/" + inv.token;
+    navigator.clipboard.writeText(url).then(() => { setCopiedId(inv.id); setTimeout(() => setCopiedId(""), 2000); });
+  }
+
+  if (loading) return <div className="cms-loading"><CircularProgress /><p>Loading testimonials…</p></div>;
+
+  return (
+    <>
+      <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
+        <Chip label="Testimonials" variant={tab === "testimonials" ? "filled" : "outlined"} onClick={() => setTab("testimonials")} color={tab === "testimonials" ? "primary" : "default"} />
+        <Chip label="Invite Links" variant={tab === "invites" ? "filled" : "outlined"} onClick={() => setTab("invites")} color={tab === "invites" ? "primary" : "default"} />
+      </div>
+
+      {tab === "testimonials" && (
+        <section className="cms-panel">
+          <div className="cms-toolbar">
+            <div><h2>Client testimonials <span className="cms-count">{items.length}</span></h2><p>Manage feedback from your clients. Toggle visibility to show them on the homepage.</p></div>
+            <Button variant="contained" startIcon={<Plus size={16} />} onClick={() => edit({ ...empty, sortOrder: items.length })}>Add manually</Button>
+          </div>
+          {items.length ? (
+            <div className="cms-table-wrap">
+              <table className="cms-table">
+                <thead><tr><th>Client</th><th>Company</th><th>Rating</th><th>Source</th><th>Visible</th><th>Actions</th></tr></thead>
+                <tbody>
+                  {items.map(t => (
+                    <tr key={t.id}>
+                      <td>
+                        <div className="cms-record">
+                          {t.image ? <img src={t.image} alt="" /> : <span className="cms-record-icon"><MessageSquareQuote size={18} /></span>}
+                          <div><strong>{t.name}</strong><small style={{ display: "block", opacity: 0.6, fontSize: 11 }}>{t.role}</small></div>
+                        </div>
+                      </td>
+                      <td>{t.company || "—"}</td>
+                      <td>{"★".repeat(t.rating)}{"☆".repeat(5 - t.rating)}</td>
+                      <td><Chip size="small" label={t.inviteId ? "Client submitted" : "Admin added"} variant="outlined" color={t.inviteId ? "info" : "default"} /></td>
+                      <td>
+                        <Switch checked={t.visible} onChange={() => toggleVis(t)} disabled={busy} size="small" />
+                      </td>
+                      <td>
+                        <div className="cms-actions">
+                          <IconButton aria-label="Edit" onClick={() => edit(t)}><Pencil size={16} /></IconButton>
+                          <IconButton color="error" disabled={busy} aria-label="Delete" onClick={() => remove(t)}><Trash2 size={16} /></IconButton>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="cms-empty"><MessageSquareQuote size={34} /><h3>No testimonials yet</h3><p>Add one manually or send an invite link to a client.</p></div>
+          )}
+        </section>
+      )}
+
+      {tab === "invites" && (
+        <section className="cms-panel">
+          <div className="cms-toolbar">
+            <div><h2>Invite links <span className="cms-count">{invites.length}</span></h2><p>Create a one-time link for clients to submit their feedback and profile photo.</p></div>
+            <Button variant="contained" startIcon={<Plus size={16} />} onClick={() => setInviteDialog(true)}>Create invite</Button>
+          </div>
+          {invites.length ? (
+            <div className="cms-table-wrap">
+              <table className="cms-table">
+                <thead><tr><th>Client</th><th>Email</th><th>Status</th><th>Expires</th><th>Actions</th></tr></thead>
+                <tbody>
+                  {invites.map(inv => (
+                    <tr key={inv.id}>
+                      <td><strong>{inv.clientName}</strong></td>
+                      <td>{inv.clientEmail || "—"}</td>
+                      <td>
+                        <Chip size="small" variant="outlined"
+                          label={inv.used ? "Submitted" : new Date(inv.expiresAt) < new Date() ? "Expired" : "Pending"}
+                          color={inv.used ? "success" : new Date(inv.expiresAt) < new Date() ? "error" : "warning"}
+                        />
+                      </td>
+                      <td style={{ fontSize: 12 }}>{new Date(inv.expiresAt).toLocaleDateString()}</td>
+                      <td>
+                        <div className="cms-actions">
+                          {!inv.used && new Date(inv.expiresAt) >= new Date() && (
+                            <Button size="small" onClick={() => copyLink(inv)}>{copiedId === inv.id ? "Copied!" : "Copy link"}</Button>
+                          )}
+                          {!inv.used && new Date(inv.expiresAt) < new Date() && (
+                            <Button size="small" color="warning" disabled={busy} onClick={() => extendInvite(inv, 7)}>Extend 7d</Button>
+                          )}
+                          {inv.used && (
+                            <Button size="small" color="info" disabled={busy} onClick={() => resetInvite(inv)}>Reset</Button>
+                          )}
+                          <IconButton aria-label="Edit expiry" onClick={() => openEditInvite(inv)}><Pencil size={16} /></IconButton>
+                          <IconButton color="error" disabled={busy} aria-label="Delete" onClick={() => deleteInvite(inv)}><Trash2 size={16} /></IconButton>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="cms-empty"><Link2 size={34} /><h3>No invite links yet</h3><p>Create a link to send to a client for their feedback.</p></div>
+          )}
+        </section>
+      )}
+
+      {/* Edit/Create Dialog */}
+      <Dialog open={!!item} onClose={close} fullWidth maxWidth="sm">
+        <form onSubmit={save}>
+          <DialogTitle>{item?.id ? "Edit" : "Add"} testimonial</DialogTitle>
+          <DialogContent>
+            <div className="cms-form">
+              <div className="cms-two">
+                <TextField autoFocus label="Client name" value={item?.name || ""} required fullWidth onChange={e => { setItem(i => i ? { ...i, name: e.target.value } : i); setChanged(true); }} />
+                <TextField label="Job title" value={item?.role || ""} fullWidth onChange={e => { setItem(i => i ? { ...i, role: e.target.value } : i); setChanged(true); }} />
+              </div>
+              <TextField label="Company" value={item?.company || ""} fullWidth onChange={e => { setItem(i => i ? { ...i, company: e.target.value } : i); setChanged(true); }} />
+              <TextField label="Feedback" value={item?.quote || ""} required multiline minRows={4} fullWidth onChange={e => { setItem(i => i ? { ...i, quote: e.target.value } : i); setChanged(true); }} />
+              <TextField select label="Rating" value={item?.rating ?? 5} onChange={e => { setItem(i => i ? { ...i, rating: Number(e.target.value) } : i); setChanged(true); }}>
+                {[0, 1, 2, 3, 4, 5].map(r => <MenuItem key={r} value={r}>{r === 0 ? "No rating" : r + (r === 1 ? " star" : " stars")}</MenuItem>)}
+              </TextField>
+              <ImagePicker csrf={csrf} value={item?.image || ""} onChange={v => { setItem(i => i ? { ...i, image: v } : i); setChanged(true); }} disabled={busy} />
+              <TextField label="Sort order" type="number" value={item?.sortOrder ?? 0} onChange={e => { setItem(i => i ? { ...i, sortOrder: Number(e.target.value) || 0 } : i); setChanged(true); }} helperText="Lower numbers appear first" />
+              <FormControlLabel control={<Switch checked={item?.visible ?? false} onChange={e => { setItem(i => i ? { ...i, visible: e.target.checked } : i); setChanged(true); }} />} label="Visible on homepage" />
+            </div>
+          </DialogContent>
+          <DialogActions>
+            <Button disabled={busy} onClick={close}>Cancel</Button>
+            <Button type="submit" variant="contained" disabled={busy}>{busy ? "Saving…" : "Save"}</Button>
+          </DialogActions>
+        </form>
+      </Dialog>
+
+      {/* Create Invite Dialog */}
+      <Dialog open={inviteDialog} onClose={() => !busy && setInviteDialog(false)} fullWidth maxWidth="sm">
+        <form onSubmit={createInvite}>
+          <DialogTitle>Create feedback invite</DialogTitle>
+          <DialogContent>
+            <p style={{ fontSize: 13, opacity: 0.7, marginBottom: 16 }}>Generate a one-time link for your client. They can submit their photo and feedback through it. The link expires and can only be used once.</p>
+            <div className="cms-form">
+              <TextField autoFocus label="Client name" value={inviteName} required fullWidth onChange={e => setInviteName(e.target.value)} />
+              <TextField label="Client email (optional)" type="email" value={inviteEmail} fullWidth onChange={e => setInviteEmail(e.target.value)} helperText="For your reference only — no email is sent automatically." />
+              <TextField label="Link expires in (days)" type="number" value={inviteDays} onChange={e => setInviteDays(e.target.value)} helperText="1 to 90 days" slotProps={{ htmlInput: { min: 1, max: 90 } }} />
+            </div>
+          </DialogContent>
+          <DialogActions>
+            <Button disabled={busy} onClick={() => setInviteDialog(false)}>Cancel</Button>
+            <Button type="submit" variant="contained" disabled={busy}>{busy ? "Creating…" : "Create invite"}</Button>
+          </DialogActions>
+        </form>
+      </Dialog>
+
+      {/* Edit Invite Dialog */}
+      <Dialog open={!!editInvite} onClose={() => !busy && setEditInvite(null)} fullWidth maxWidth="sm">
+        <form onSubmit={updateInviteExpiry}>
+          <DialogTitle>Edit invite expiry</DialogTitle>
+          <DialogContent>
+            <div className="cms-form">
+              <p style={{ fontSize: 13, opacity: 0.7 }}>Client: <strong>{editInvite?.clientName}</strong></p>
+              <TextField label="Expires on" type="date" value={editExpiry} onChange={e => setEditExpiry(e.target.value)} fullWidth slotProps={{ inputLabel: { shrink: true } }} />
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                {[7, 14, 30, 60, 90].map(d => (
+                  <Button key={d} size="small" variant="outlined" onClick={() => {
+                    const date = new Date(Date.now() + d * 86400000);
+                    setEditExpiry(date.toISOString().slice(0, 10));
+                  }}>{d} days from now</Button>
+                ))}
+              </div>
+            </div>
+          </DialogContent>
+          <DialogActions>
+            <Button disabled={busy} onClick={() => setEditInvite(null)}>Cancel</Button>
+            <Button type="submit" variant="contained" disabled={busy}>{busy ? "Saving…" : "Update expiry"}</Button>
+          </DialogActions>
+        </form>
+      </Dialog>
+    </>
   );
 }
 

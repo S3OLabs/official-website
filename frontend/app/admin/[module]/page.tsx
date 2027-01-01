@@ -24,6 +24,7 @@ export default async function ModulePage({
       "analytics",
       "contacts",
       "team",
+      "portal",
     ].includes(module)
   )
     notFound();
