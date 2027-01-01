@@ -25,30 +25,30 @@ export default function ChangePassword() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-950 flex items-center justify-center p-6">
+    <div className="min-h-screen bg-[#0d1117] flex items-center justify-center p-6">
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
           <div className="mx-auto mb-4 h-14 w-14 rounded-full bg-amber-500/10 flex items-center justify-center">
             <span className="text-amber-400 text-xl">🔒</span>
           </div>
-          <h1 className="text-2xl font-bold text-white mb-1">Change your password</h1>
-          <p className="text-gray-400 text-sm">You must set a new password before continuing.</p>
+          <h1 className="text-2xl font-bold text-[#e6edf3] mb-1">Change your password</h1>
+          <p className="text-[#7d8590] text-sm">You must set a new password before continuing.</p>
         </div>
-        <form onSubmit={submit} className="bg-gray-900 border border-gray-800 rounded-2xl p-6 space-y-4">
-          {error && <p className="text-red-400 text-sm bg-red-500/10 rounded-lg p-3">{error}</p>}
+        <form onSubmit={submit} className="bg-[#161b22] border border-[#21262d] rounded-2xl p-6 space-y-4">
+          {error && <p className="text-[#e5493a] text-sm bg-[#e5493a]/15 rounded-lg p-3">{error}</p>}
           <div>
-            <label className="block text-sm font-medium text-gray-300 mb-1.5">Temporary password</label>
-            <input type="password" required value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3.5 py-2.5 text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none" />
+            <label className="block text-sm font-medium text-[#b6c2cf] mb-1.5">Temporary password</label>
+            <input type="password" required value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} className="w-full bg-[#21262d] border border-[#30363d] rounded-lg px-3.5 py-2.5 text-[#e6edf3] focus:ring-2 focus:ring-[#0065ff] focus:border-transparent outline-none" />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-300 mb-1.5">New password</label>
-            <input type="password" required minLength={8} value={newPassword} onChange={e => setNewPassword(e.target.value)} className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3.5 py-2.5 text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none" />
+            <label className="block text-sm font-medium text-[#b6c2cf] mb-1.5">New password</label>
+            <input type="password" required minLength={8} value={newPassword} onChange={e => setNewPassword(e.target.value)} className="w-full bg-[#21262d] border border-[#30363d] rounded-lg px-3.5 py-2.5 text-[#e6edf3] focus:ring-2 focus:ring-[#0065ff] focus:border-transparent outline-none" />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-300 mb-1.5">Confirm new password</label>
-            <input type="password" required value={confirm} onChange={e => setConfirm(e.target.value)} className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3.5 py-2.5 text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none" />
+            <label className="block text-sm font-medium text-[#b6c2cf] mb-1.5">Confirm new password</label>
+            <input type="password" required value={confirm} onChange={e => setConfirm(e.target.value)} className="w-full bg-[#21262d] border border-[#30363d] rounded-lg px-3.5 py-2.5 text-[#e6edf3] focus:ring-2 focus:ring-[#0065ff] focus:border-transparent outline-none" />
           </div>
-          <button type="submit" disabled={busy} className="w-full bg-indigo-600 hover:bg-indigo-500 disabled:bg-indigo-600/50 text-white font-medium py-2.5 rounded-lg transition-colors">
+          <button type="submit" disabled={busy} className="w-full bg-[#0065ff] hover:bg-[#0054d4] disabled:bg-[#0065ff]/50 text-[#e6edf3] font-medium py-2.5 rounded-lg transition-colors">
             {busy ? "Updating…" : "Set new password"}
           </button>
         </form>

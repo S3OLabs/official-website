@@ -282,7 +282,7 @@ export default function AdminConsole({
               <div key={n.id}>
                 {n.group && <p className="cms-nav-group">{n.group}</p>}
                 <a
-                  href={n.id === "portal" ? "/portal-admin" : n.id === "dashboard" ? "/admin" : "/admin/" + n.id}
+                  href={n.id === "portal" ? "/admin/clients" : n.id === "dashboard" ? "/admin" : "/admin/" + n.id}
                   target={n.id === "portal" ? "_blank" : undefined}
                   aria-current={n.id === module ? "page" : undefined}
                   className={n.id === module ? "active" : ""}
