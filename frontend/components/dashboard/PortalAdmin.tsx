@@ -77,7 +77,7 @@ export default function PortalAdmin({ csrf }: { csrf: string }) {
   const [inviteCopied, setInviteCopied] = useState(false);
 
   function getPortalUrl() {
-    if (typeof window !== "undefined") return `${window.location.origin}/portal/login`;
+    if (typeof window !== "undefined") return `${window.location.origin}/client/portal/login`;
     return "/client/portal/login";
   }
 
