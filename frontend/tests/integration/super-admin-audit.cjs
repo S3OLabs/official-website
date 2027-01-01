@@ -713,7 +713,7 @@ async function main() {
             ),
         );
         const browser = await chromium.launch({
-          channel: "msedge",
+          channel: process.env.BROWSER_CHANNEL || "msedge",
           headless: true,
         });
         try {

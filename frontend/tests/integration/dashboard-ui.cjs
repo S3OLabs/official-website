@@ -6,7 +6,7 @@ const path=require('node:path');
 const os=require('node:os');
 const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||path.join(os.tmpdir(),'s3olabs-browser-qa/node_modules/playwright-core'));
 async function main(){
- const browser=await chromium.launch({channel:'msedge',headless:true});
+ const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'msedge',headless:true});
  const context=await browser.newContext({viewport:{width:1440,height:1000}});
  const page=await context.newPage();const errors=[];page.on('pageerror',error=>errors.push(error.message));
  const credentials=fs.readFileSync(path.join(__dirname,'../../../admin-credentials.local.txt'),'utf8');
@@ -79,11 +79,11 @@ async function main(){
   await page.waitForURL('**/admin/settings');
   assert.equal(await page.getByLabel('Brand name',{exact:true}).inputValue(),original.brand);
   await page.getByRole('link',{name:'Services',exact:true}).click();
-  await page.getByRole('button',{name:'Add section',exact:true}).click();
-  await page.getByLabel('Heading',{exact:true}).fill('Temporary service section');
-  await page.getByRole('button',{name:'Delete Temporary service section',exact:true}).click();
-  await page.getByRole('dialog').getByRole('button',{name:'Delete',exact:true}).click();
-  assert.equal(await page.locator('.cms-table tbody tr').count(),original.sections.filter(s=>s.id==='services').length);
+  // The services area is edited under "Page introduction". A change there is unpublished until "Publish changes".
+  await page.getByText('Page introduction',{exact:true}).click();
+  const introduction=page.locator('.cms-introduction-editor');
+  assert.equal(await introduction.locator('.cms-table tbody tr').count(),original.sections.filter(s=>(s.module||s.id)==='services').length);
+  await introduction.getByLabel('Heading',{exact:true}).fill('Temporary service introduction');
   await page.getByRole('link',{name:'Blog',exact:true}).click();
   await page.getByRole('dialog').getByRole('button',{name:'Discard',exact:true}).click();
   await page.getByRole('heading',{name:'All articles',exact:false}).waitFor();

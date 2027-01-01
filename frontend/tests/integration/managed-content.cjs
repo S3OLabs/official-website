@@ -17,12 +17,14 @@ async function publish(content) {
   currentVersion = saved.updatedAt;
   return saved.seo;
 }
-async function html(route) { const response = await context.request.get(base + route); assert.equal(response.status(), 200, route); return response.text(); }
+// Headings on the website are wrapped word by word for their entrance, so pages are also compared as plain text.
+const plain = markup => markup.replace(/<(script|style)[\s\S]*?<\/\1>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, ' ');
+async function html(route) { const response = await context.request.get(base + route); assert.equal(response.status(), 200, route); const markup = await response.text(); return markup + '\n' + plain(markup); }
 const area = (site, id) => site.sections.find(section => (section.module || section.id) === id);
 const card = (id, title, description) => ({ id, title, description, image: '', button: '', href: '' });
 (async () => {
   try {
-    browser = await chromium.launch({ channel: 'msedge', headless: true });
+    browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'msedge', headless: true });
     context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });
     const deadline = Date.now() + 30000;
     while (true) {
@@ -40,7 +42,8 @@ const card = (id, title, description) => ({ id, title, description, image: '', b
     const page = await context.newPage(), errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(base + '/admin/hero', { waitUntil: 'networkidle' });
-    await page.getByLabel('Video URL 1', { exact: true }).waitFor();
+    // The hero may have no video (the website then shows its console), so the heading field marks the editor as ready.
+    await page.getByRole('textbox', { name: 'Heading', exact: true }).first().waitFor();
     assert.equal(await page.getByText('Floating cards alongside your hero.', { exact: true }).count(), 0);
     assert.equal(await page.getByRole('button', { name: 'Add card', exact: true }).count(), 0, 'Hero has no unused card editor');
     await page.getByRole('textbox', { name: 'Heading', exact: true }).first().fill(tag + ' Hero heading');

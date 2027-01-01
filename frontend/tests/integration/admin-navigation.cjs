@@ -62,7 +62,7 @@ async function savedContent() {
   const password = process.env.ADMIN_TEST_PASSWORD || local.match(/^Password:\s*(.+)$/im)?.[1].trim();
   assert.ok(email && password, 'Provide local admin credentials or ADMIN_TEST_EMAIL/ADMIN_TEST_PASSWORD');
   try {
-    browser = await chromium.launch({ channel: 'msedge', headless: true });
+    browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'msedge', headless: true });
     context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
     page = await context.newPage();
     const errors = [];

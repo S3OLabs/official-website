@@ -6,7 +6,7 @@ const os = require('node:os');
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || path.join(os.tmpdir(), 's3olabs-browser-qa/node_modules/playwright-core'));
 const base = 'http://localhost:4001';
 async function main() {
-  const browser = await chromium.launch({ channel: 'msedge', headless: true });
+  const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'msedge', headless: true });
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });
   const page = await context.newPage();
   const errors = []; page.on('pageerror', error => errors.push(error.message));
@@ -31,14 +31,17 @@ async function main() {
     }
 
     await page.goto(base + '/#testimonials');
-    await page.locator('.testimonial-card').first().waitFor();
-    assert.equal(await page.locator('.testimonial-card').count(), 3);
-    assert.equal(await page.locator('.testimonial-sample').count(), 3);
-    await page.locator('#projects.portfolio-home').screenshot({ path: path.join(os.tmpdir(), 's3olabs-sample-projects.png') });
-    await page.locator('.testimonials-section').screenshot({ path: path.join(os.tmpdir(), 's3olabs-testimonials-desktop.png') });
+    // Every quote is in the page and one is shown at a time.
+    const quotes = page.locator('#testimonials figure');
+    await quotes.first().waitFor();
+    assert.equal(await quotes.count(), 3);
+    assert.equal(await quotes.getByText('Sample, not a real client', { exact: true }).count(), 3, 'Every sample is labelled');
+    assert.equal(await page.locator('#testimonials figure:visible').count(), 1, 'One quote is shown at a time');
+    await page.locator('#work').screenshot({ path: path.join(os.tmpdir(), 's3olabs-sample-projects.png') });
+    await page.locator('#testimonials').screenshot({ path: path.join(os.tmpdir(), 's3olabs-testimonials-desktop.png') });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Desktop overflow');
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.locator('.testimonials-section').screenshot({ path: path.join(os.tmpdir(), 's3olabs-testimonials-mobile.png') });
+    await page.locator('#testimonials').screenshot({ path: path.join(os.tmpdir(), 's3olabs-testimonials-mobile.png') });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Mobile overflow');
     await page.setViewportSize({ width: 1440, height: 1000 });
 
@@ -75,29 +78,32 @@ async function main() {
     const publicPage = await context.newPage();
     publicPage.on('pageerror', error => errors.push(error.message));
     await publicPage.goto(base + '/#testimonials');
-    const quote = publicPage.locator('.testimonial-card').filter({ hasText: 'Temporary sample quote for publishing verification.' });
-    await quote.waitFor();
-    assert.equal(await quote.getByRole('img', { name: '3 out of 5 stars' }).count(), 1);
+    const quote = publicPage.locator('#testimonials figure').filter({ hasText: 'Temporary sample quote for publishing verification.' });
+    await quote.waitFor({ state: 'attached' });
+    assert.equal(await quote.getByText('3 / 5', { exact: true }).count(), 1, 'The rating is shown with the quote');
+    // It was moved down one place, so one step of the pager brings it into view.
+    await publicPage.locator('#testimonials').getByRole('button', { name: 'Next quote', exact: true }).click();
+    await quote.waitFor({ state: 'visible' });
 
     await page.getByRole('button', { name: 'Add testimonial', exact: true }).click();
-    const added = page.locator('.MuiAccordion-root').last();
-    await added.getByRole('button', { name: 'New client', exact: true }).click();
+    const added = page.locator('.MuiAccordion-root:visible').last();
+    await added.getByRole('button', { name: 'Untitled card', exact: true }).click();
     await added.getByLabel(/^Client name/).fill('QA sample client');
     await added.getByLabel(/^Client quote/).fill('A temporary sample quote to verify creation and deletion.');
     await added.getByLabel('Job title', { exact: true }).fill('Demo reviewer');
     await added.getByLabel('Company', { exact: true }).fill('Sample company');
     await publish();
     await publicPage.reload();
-    assert.equal(await publicPage.locator('.testimonial-card').count(), 4);
+    assert.equal(await publicPage.locator('#testimonials figure').count(), 4);
     await added.getByRole('button', { name: 'Delete testimonial', exact: true }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
     await publish();
     await publicPage.reload();
-    assert.equal(await publicPage.locator('.testimonial-card').count(), 3);
-    await page.getByLabel('Visible', { exact: true }).uncheck();
+    assert.equal(await publicPage.locator('#testimonials figure').count(), 3);
+    await page.getByLabel('Visible', { exact: true }).first().uncheck();
     await publish();
     await publicPage.reload();
-    assert.equal(await publicPage.locator('.testimonials-section').count(), 0);
+    assert.equal(await publicPage.locator('#testimonials').count(), 0);
     await publicPage.close();
     assert.deepEqual(errors, []);
     console.log('PASS: seeded projects/articles/images, public testimonials, sample labels, desktop/mobile layout, admin CRUD, reorder, rating validation, publishing and visibility.');

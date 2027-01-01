@@ -8,13 +8,66 @@ Next.js frontend and NestJS / Prisma / PostgreSQL backend for the S3O Labs websi
 
 The supplied PNG originals are preserved in `frontend/assets/brand`. The icon is used for browser/device icons and the admin sidebar, the text logo is used in public navigation and the admin workspace, and the combined logo is used in footers and authentication screens. `BrandLogo` shares their sizing and accessible labels while preserving the images' original transparency across light and dark themes.
 
-Run `npm.cmd run brand:prepare` after replacing the originals to regenerate the trimmed WebP files in `frontend/public/brand` and the favicon, app icon and Apple touch icon in `frontend/app`. This only trims transparent margins and resizes the supplied artwork.
+Run `npm.cmd run brand:prepare` after replacing the originals to regenerate the trimmed WebP files in `frontend/public/brand` and the favicon, app icon and Apple touch icon in `frontend/app`. This only trims transparent margins and resizes the supplied artwork. The two wide logos are saved at 480, 720 and 1200 pixels wide so a page downloads the smallest one that stays sharp.
 
 ## Managed website content
 
 Public business content is stored in PostgreSQL and edited through the admin panel. See [content management](docs/content-management.md) for the editor-to-website map, safe database upgrade and integration checks.
 
-The Hero uses configurable background videos and a poster image. Hero card editors and inactive sculpture/motion settings have been removed. Page content, service records, shared contact details and social links use their admin values; empty areas never load sample records.
+The Hero heading, description, buttons, videos and image come from the Hero editor; see [Public website](#public-website) for how the heading can roll through several audiences. Hero card editors and inactive sculpture/motion settings have been removed. Page content, service records, shared contact details and social links use their admin values; empty areas never load sample records.
+
+## Public website
+
+The public pages are in `frontend/app/(site)`: the home page, `/services` with a page for each service, `/about`, `/contact`, `/projects`, `/blog` (shown as Insights) and their detail pages. They share one shell, `frontend/components/site/SiteShell.tsx`, and one stylesheet, `frontend/styles/site.css`. The stylesheet only applies inside the `.site` wrapper, so the admin and sign-in screens keep their own look. Visitors can switch between a light and a dark theme. Entrance and scroll effects are skipped for visitors who ask for reduced motion, and the content stays readable without JavaScript.
+
+Each page shows the first visible section of a website area, so the map in [content management](docs/content-management.md) applies unchanged. A hidden or empty area leaves no gap. Projects and Insights leave the navigation and the sitemap while they have no published records.
+
+### Hero headline
+
+The Hero heading can name several audiences. List them in square brackets, separated by a vertical bar:
+
+```text
+We build and maintain the systems behind [iGaming companies | marketing agencies | SEO teams | your business].
+```
+
+The hero shows one audience at a time, in the order written, and lists them underneath so a visitor can pick one. Up to six are used. Keep each to about 20 characters so it stays on one line on phones, and put the most general one last: that one is used in the page title and in link previews. The rotation pauses under the pointer, under keyboard focus and off screen, and becomes a plain fade when reduced motion is requested. A heading without brackets is shown as written.
+
+Below the heading, the hero plays the videos set in the editor one after another, or shows the hero image. With neither, it shows a built-in illustration of an operations console, labelled as demo data.
+
+### Services content
+
+`backend/prisma/services-site-content.cjs` loads the services catalogue (13 services in five groups) and the company copy that goes with it: hero, about, vision, ideas, targets, process, questions and calls to action. It only lists what would change until `--apply` is given. Before writing, it saves the current homepage and prints the command that restores it.
+
+```powershell
+node backend/prisma/services-site-content.cjs
+node backend/prisma/services-site-content.cjs --apply --with-articles --retire-other-services
+```
+
+`--with-articles` publishes three starter articles, `--retire-other-services` sets published services outside the catalogue to draft, and `--keep-media` keeps the current hero videos, hero image and about image. Accounts, uploads, projects, team members and messages are not touched. In Docker, run `docker compose exec -T backend node prisma/services-site-content.cjs --apply`.
+
+This copy is a starting point. Review it in the admin before going live, in particular the reply time, the statements about security and process, and the FAQ answers.
+
+### Pictures
+
+The service pictures, article covers and the share image are interface concepts drawn in HTML and rendered to files by `frontend/scripts/visuals`. They show demo data and `.example` domains, and the pages label them as concepts. To change one, edit its screen in `screens.cjs` and render again:
+
+```powershell
+node frontend/scripts/visuals/render.cjs              # everything
+node frontend/scripts/visuals/render.cjs domains      # names that contain "domains"
+node frontend/scripts/visuals/render.cjs --sizes      # only rebuild the smaller copies
+```
+
+Rendering needs Chrome or Edge (set `CHROME_PATH` if it is not found) and an internet connection for the fonts. Each picture is saved at full size and at 480 and 960 pixels wide, and `frontend/lib/pictureWidths.json` lists the widths so pages can offer the smaller files to phones and thumbnails. Commit the pictures together with that file. A picture uploaded in the admin works as before, as a single file.
+
+### Automation example and company wording
+
+The flow chart under "Automate your everyday process with us" is described in `frontend/lib/automationExample.ts`: its steps, the tool named at each step, the counts and the note below it. Product names appear as plain-text examples of tools that can be connected, with a line saying they belong to their owners. No logos are used. The counts are illustrative and the chart says so.
+
+The paragraphs about the company name on the About page are in `frontend/lib/brand.ts`.
+
+### Search engines
+
+Set `SITE_URL` (for example `https://www.example.com`) in the frontend environment so canonical links, the sitemap and structured data use the public address. Without it they follow the host of each request. The site serves `/sitemap.xml` and `/robots.txt`, gives every page a title, description, canonical link and share image, and adds structured data for the organisation, services, questions, breadcrumbs and articles. Filtered or empty listings and the client feedback pages are marked `noindex`. `frontend/next.config.ts` sends the basic security headers; `Strict-Transport-Security` and a content security policy are left to the proxy that terminates HTTPS.
 
 ## Super Admin workspace
 
@@ -54,7 +107,7 @@ This adds three published sample projects, three sample articles, three reusable
 
 The script preserves existing accounts, records and homepage sections. Stable project slugs, media IDs and section IDs prevent duplicates on subsequent runs. Testimonials are stored in the homepage's PostgreSQL JSON content, using the same authenticated publishing flow as the other homepage modules; no database reset or new migration is needed.
 
-Run `node frontend/tests/integration/testimonials-ui.cjs` to check editing, publishing, ordering, validation, visibility and public rendering. It restores the homepage after its temporary checks.
+Run `node frontend/tests/integration/testimonials-ui.cjs` to check editing, publishing, ordering, validation, visibility and public rendering. It restores the homepage after its temporary checks. `node frontend/tests/integration/testimonials-pager.cjs` is read-only: with the sample testimonials visible, it checks that the home page shows one quote at a time and that the previous and next controls work with a pointer, the keyboard and touch, with reduced motion and without JavaScript.
 
 Images are limited to 5 MB and 24 megapixels, validated by decoding, resized to at most 2400 × 2400, and stored as WebP with metadata removed. Files persist in the Docker `s3olabs-media` volume and metadata in PostgreSQL. Back up both. This is local persistent storage; cloud object storage is not configured. Images referenced by saved homepage content, projects or articles cannot be deleted.
 
@@ -116,7 +169,7 @@ node backend/prisma/verify-modules.cjs
 node frontend/tests/integration/dashboard-ui.cjs
 ```
 
-The browser check uses an installed Edge browser and `playwright-core` from `PLAYWRIGHT_CORE_PATH` or the temporary `s3olabs-browser-qa/node_modules/playwright-core` directory. Screenshots go to the operating-system temporary directory. Checks use temporary records and restore edited homepage content; audit events remain as the record of those actions.
+The browser checks use an installed Edge browser; set `BROWSER_CHANNEL` (for example to `chrome`) to use another installed browser. They load `playwright-core` from `PLAYWRIGHT_CORE_PATH` or the temporary `s3olabs-browser-qa/node_modules/playwright-core` directory. Screenshots go to the operating-system temporary directory. Checks use temporary records and restore edited homepage content; audit events remain as the record of those actions.
 
 For the complete local CRUD and access-control audit, run the commands below with the seeded apps running. This also tests invalid content, publishing, visibility, ordering, image references and pagination. It creates two disposable accounts without admin permissions for access checks. Keep the temporary fixture private and run cleanup even if a check fails. Run these checks sequentially, with no concurrent content edits, because the audit temporarily publishes test content and restores its original snapshot.
 

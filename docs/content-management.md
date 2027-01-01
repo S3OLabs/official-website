@@ -19,13 +19,17 @@ The website reads its content from PostgreSQL. There are no sample people, proje
 | Company name, footer text and social profiles | Site Settings |
 | Team members, photos, ordering and visibility | Leadership |
 
+The Hero heading can name several audiences in square brackets, separated by a vertical bar, for example `the systems behind [iGaming companies | marketing agencies | your business].` The website then shows them one at a time in that order. Keep each to about 20 characters and put the most general one last; that one is used in the page title. A heading without brackets is shown as written.
+
+On the website, company highlights appear under **Targets**, the mission under **Vision** and company values under **Ideas**, on the home page and on About.
+
 Page text, cards, visibility and settings are published using **Publish changes**. Services, projects and articles have their own **Draft / Published** status and save actions. The same services appear on the homepage, Services pages and footer. The homepage uses published projects instead of separate sample case studies.
 
 On Services, Projects and Blog, expand **Page introduction** below the records to edit the page heading and description.
 
 Company figures are initially hidden because the old design's figures were unverified examples. Enter the correct figures and enable visibility to publish them. Blank contact details and social links are hidden. FAQ and technology examples are stored as hidden, editable sections; they never reappear after deleting the section or its items.
 
-Hero videos accept existing `/videos/` paths or HTTPS MP4/WebM URLs. Image uploads still accept JPEG, PNG and WebP. Reduced motion and the Hero autoplay setting show the configured image instead of playing videos.
+Hero videos accept existing `/videos/` paths or HTTPS MP4/WebM URLs. Image uploads still accept JPEG, PNG and WebP. Several videos play one after another and start again after the last. When the Hero autoplay setting is off, or a visitor asks for reduced motion, nothing plays by itself: the configured image is shown with the browser's video controls.
 
 ## Existing database upgrade
 
@@ -39,4 +43,4 @@ The upgrade backs up the original page and services to a local temporary directo
 
 `node frontend/tests/integration/admin-navigation.cjs` checks persistent admin navigation without publishing changes.
 
-`node frontend/tests/integration/managed-content.cjs` checks actual admin publishing, service draft/publish/delete, shared website settings, hidden and empty sections, and validation. Run this against a local development instance: it temporarily publishes test values and restores the original content afterward. It saves a backup and refuses to overwrite concurrent content changes during cleanup. Both scripts use the saved local admin credentials or `ADMIN_TEST_EMAIL` / `ADMIN_TEST_PASSWORD`.
+`node frontend/tests/integration/managed-content.cjs` checks actual admin publishing, service draft/publish/delete, shared website settings, hidden and empty sections, and validation. Run this against a local development instance: it temporarily publishes test values and restores the original content afterward. It saves a backup and refuses to overwrite concurrent content changes during cleanup. Both scripts use the saved local admin credentials or `ADMIN_TEST_EMAIL` / `ADMIN_TEST_PASSWORD`. The browser checks start Edge unless `BROWSER_CHANNEL` names another installed browser, such as `chrome`.

@@ -31,7 +31,7 @@ async function main() {
     const role = await db.role.findUniqueOrThrow({ where: { name: 'SUPER_ADMIN' } });
     const account = await db.user.create({ data: { email, passwordHash: await argon2.hash(password), accountStatus: 'ACTIVE', roles: { create: { roleId: role.id } } } });
     id = account.id;
-    browser = await chromium.launch({ channel: 'msedge', headless: true });
+    browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'msedge', headless: true });
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
     const page = await context.newPage(); const errors = [];
     page.on('pageerror', error => errors.push(error.message));
