@@ -282,10 +282,12 @@ export default function AdminConsole({
               <div key={n.id}>
                 {n.group && <p className="cms-nav-group">{n.group}</p>}
                 <a
-                  href={n.id === "dashboard" ? "/admin" : "/admin/" + n.id}
+                  href={n.id === "portal" ? "/portal-admin" : n.id === "dashboard" ? "/admin" : "/admin/" + n.id}
+                  target={n.id === "portal" ? "_blank" : undefined}
                   aria-current={n.id === module ? "page" : undefined}
                   className={n.id === module ? "active" : ""}
                   onClick={(e) => {
+                    if (n.id === "portal") return;
                     if (e.ctrlKey || e.metaKey || e.shiftKey) return;
                     e.preventDefault();
                     void navigate(n.id);
@@ -293,7 +295,8 @@ export default function AdminConsole({
                 >
                   <n.icon size={18} />
                   <span>{n.label}</span>
-                  {n.id === module && <ChevronRight size={14} />}
+                  {n.id === "portal" && <span style={{ fontSize: 9, background: "rgba(99,102,241,0.2)", color: "#818cf8", borderRadius: 3, padding: "1px 5px", marginLeft: 4 }}>↗</span>}
+                  {n.id === module && n.id !== "portal" && <ChevronRight size={14} />}
                 </a>
               </div>
             ))}
