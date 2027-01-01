@@ -423,6 +423,15 @@ export default function AdminProjectDetail() {
           {/* ════════ DOCUMENTS ════════ */}
           {tab === "docs" && (
             <div className="p-5">
+              {project.requirements && (
+                <div className="bg-[#161b22] border border-[#0065ff]/20 rounded-[3px] p-5 mb-5">
+                  <div className="flex items-center justify-between mb-3">
+                    <h3 className="text-[13px] font-semibold text-[#4493f8] flex items-center gap-2"><FileText size={16} /> Client Requirements</h3>
+                    <span className="text-[10px] bg-[#0065ff]/15 text-[#4493f8] rounded-[2px] px-2 py-0.5 font-medium">Submitted by Client</span>
+                  </div>
+                  <pre className="bg-[#0d1117] border border-[#21262d] rounded-[3px] p-4 text-[12px] text-[#b6c2cf] whitespace-pre-wrap max-h-80 overflow-auto leading-relaxed">{project.requirements}</pre>
+                </div>
+              )}
               <div className="flex items-center justify-between mb-4">
                 <h2 className="text-[15px] font-semibold text-[#e6edf3]">Documents & Pages</h2>
                 <div className="flex gap-2">

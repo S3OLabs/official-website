@@ -62,6 +62,9 @@ export default function PortalAdmin({ csrf }: { csrf: string }) {
   const [budgetViewDlg, setBudgetViewDlg] = useState(false);
   const [budgetViewContent, setBudgetViewContent] = useState("");
   const [budgetViewName, setBudgetViewName] = useState("");
+  const [reqViewDlg, setReqViewDlg] = useState(false);
+  const [reqViewContent, setReqViewContent] = useState("");
+  const [reqViewProject, setReqViewProject] = useState("");
   const [budgetDocs, setBudgetDocs] = useState<Record<string, DocRecord[]>>({});
 
   // Workflow state
@@ -743,7 +746,7 @@ export default function PortalAdmin({ csrf }: { csrf: string }) {
           <div><h2>Client projects <span className="cms-count">{projects.length}</span></h2><p>Manage projects, assign clients, track tasks and invoices.</p></div>
           <Button variant="contained" startIcon={<Plus size={16} />} onClick={openNewProject}>New project</Button>
         </div>
-        {projects.length ? <div className="cms-table-wrap"><table className="cms-table"><thead><tr><th>Project</th><th>Status</th><th>Budget Plan</th><th>Progress</th><th>Members</th><th>Tasks</th><th>Actions</th></tr></thead><tbody>
+        {projects.length ? <div className="cms-table-wrap"><table className="cms-table"><thead><tr><th>Project</th><th>Status</th><th>Requirements</th><th>Budget Plan</th><th>Progress</th><th>Members</th><th>Tasks</th><th>Actions</th></tr></thead><tbody>
           {projects.map(p => {
             const isPending = p.workflow === "PENDING_APPROVAL";
             const pBudgetDocs = budgetDocs[p.id] || [];
@@ -757,6 +760,11 @@ export default function PortalAdmin({ csrf }: { csrf: string }) {
                 <Button size="small" variant="outlined" color="error" onClick={() => rejectProjectById(p.id)} disabled={busy} sx={{ minWidth: 0, px: 1, py: 0.25, fontSize: 11, textTransform: "none" }} startIcon={<XCircle size={12} />}>Reject</Button>
               </div>}
             </div></td>
+            <td onClick={e => e.stopPropagation()}>{p.requirements ? (
+              <Button size="small" variant="outlined" color="info" onClick={() => { setReqViewProject(p.name); setReqViewContent(p.requirements || ""); setReqViewDlg(true); }} sx={{ fontSize: 11, textTransform: "none", py: 0.25 }} startIcon={<Eye size={12} />}>View</Button>
+            ) : (
+              <Chip size="small" label={p.workflow === "REQUIREMENTS_UPLOAD" ? "Waiting…" : "—"} variant="outlined" color={p.workflow === "REQUIREMENTS_UPLOAD" ? "warning" : "default"} sx={{ fontSize: 11 }} />
+            )}</td>
             <td onClick={e => e.stopPropagation()}><div style={{ display: "flex", gap: 4, alignItems: "center", flexWrap: "wrap" }}>
               {pBudgetDocs.length > 0 ? pBudgetDocs.map(d => (
                 <Chip key={d.id} size="small" icon={<FileText size={12} />} label={d.name.length > 20 ? d.name.slice(0, 18) + "…" : d.name} variant="outlined" color="info" clickable onClick={async () => {
@@ -857,6 +865,16 @@ export default function PortalAdmin({ csrf }: { csrf: string }) {
           )}
         </DialogContent>
         <DialogActions><Button onClick={() => setBudgetViewDlg(false)}>Close</Button></DialogActions>
+      </Dialog>
+
+      {/* Client Requirements Viewer */}
+      <Dialog open={reqViewDlg} onClose={() => setReqViewDlg(false)} fullWidth maxWidth="md">
+        <DialogTitle sx={{ display: "flex", alignItems: "center", gap: 1 }}><FileText size={20} /> Client Requirements — {reqViewProject}</DialogTitle>
+        <DialogContent>
+          <Alert severity="info" sx={{ mb: 2 }}>These requirements were submitted by the client for this project.</Alert>
+          <pre style={{ whiteSpace: "pre-wrap", fontFamily: "inherit", fontSize: 13, lineHeight: 1.8, padding: 16, background: "rgba(0,0,0,0.15)", borderRadius: 8 }}>{reqViewContent}</pre>
+        </DialogContent>
+        <DialogActions><Button onClick={() => setReqViewDlg(false)}>Close</Button></DialogActions>
       </Dialog>
     </>
   );
