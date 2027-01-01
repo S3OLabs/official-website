@@ -788,6 +788,25 @@ export class AdminPortalController {
     return { ok: true };
   }
 
+  @Get("projects/:id/documents/:docId/download")
+  async downloadAdminDocument(@Param("id") id: string, @Param("docId") docId: string, @Res() res: Response) {
+    const doc = await this.db.projectDocument.findFirst({ where: { id: docId, projectId: id } });
+    if (!doc) throw new NotFoundException();
+    const s3 = getS3();
+    let buffer: Buffer;
+    if (s3) {
+      const resp = await s3.send(new GetObjectCommand({ Bucket: s3Bucket(), Key: doc.fileKey }));
+      buffer = Buffer.from(await resp.Body!.transformToByteArray());
+    } else {
+      const { readFile } = await import("fs/promises");
+      buffer = await readFile(join(mediaFolder(), doc.fileKey));
+    }
+    res.set({
+      "Content-Type": doc.mimeType || "application/octet-stream",
+      "Content-Disposition": `inline; filename="${encodeURIComponent(doc.name)}"`,
+    }).send(buffer);
+  }
+
   // Invoices
   @Get("projects/:id/invoices")
   async listInvoices(@Param("id") id: string) {

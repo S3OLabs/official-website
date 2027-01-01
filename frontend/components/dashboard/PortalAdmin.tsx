@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, MenuItem, Switch, TextField, FormControlLabel, Alert } from "@mui/material";
-import { Plus, Pencil, Trash2, Users, FolderKanban, FileText, Receipt, Upload, X, Copy, CheckCircle2, Send, Link2 } from "lucide-react";
+import { Plus, Pencil, Trash2, Users, FolderKanban, FileText, Receipt, Upload, X, Copy, CheckCircle2, Send, Link2, Check, XCircle, Eye, Download } from "lucide-react";
 import { cmsApi } from "@/services/cmsApi";
 import { useUi } from "@/contexts/UiProvider";
 
@@ -59,6 +59,10 @@ export default function PortalAdmin({ csrf }: { csrf: string }) {
   const [memberClientId, setMemberClientId] = useState(""); const [memberRole, setMemberRole] = useState("VIEWER");
 
   const [copiedPass, setCopiedPass] = useState("");
+  const [budgetViewDlg, setBudgetViewDlg] = useState(false);
+  const [budgetViewContent, setBudgetViewContent] = useState("");
+  const [budgetViewName, setBudgetViewName] = useState("");
+  const [budgetDocs, setBudgetDocs] = useState<Record<string, DocRecord[]>>({});
 
   // Workflow state
   const [quotations, setQuotations] = useState<QuotationRecord[]>([]);
@@ -122,6 +126,11 @@ export default function PortalAdmin({ csrf }: { csrf: string }) {
         cmsApi<{ items: ProjectRecord[] }>("admin/portal/projects"),
       ]);
       setClients(c.items); setProjects(p.items);
+      const budgetMap: Record<string, DocRecord[]> = {};
+      await Promise.all(p.items.map(async (proj) => {
+        try { const d = await cmsApi<DocRecord[]>(`admin/portal/projects/${proj.id}/documents`); budgetMap[proj.id] = d.filter(doc => doc.type === "BUDGET"); } catch { budgetMap[proj.id] = []; }
+      }));
+      setBudgetDocs(budgetMap);
     } catch (e) { notify((e as Error).message, "error"); }
     finally { setLoading(false); }
   }, [notify]);
@@ -160,6 +169,26 @@ export default function PortalAdmin({ csrf }: { csrf: string }) {
       const p = await cmsApi<{ items: ProjectRecord[] }>("admin/portal/projects");
       const updated = p.items.find(x => x.id === activeProject.id); if (updated) await loadProjectDetail(updated);
     } catch (e) { notify((e as Error).message, "error"); } finally { setBusy(false); }
+  }
+  async function approveProjectById(projectId: string) {
+    setBusy(true);
+    try { await cmsApi(`admin/portal/projects/${projectId}/approve`, { method: "POST" }, csrf); notify("Project approved!", "success"); await load(); }
+    catch (e) { notify((e as Error).message, "error"); } finally { setBusy(false); }
+  }
+  async function rejectProjectById(projectId: string) {
+    const r = prompt("Reason for rejection?"); if (!r) return;
+    setBusy(true);
+    try { await cmsApi(`admin/portal/projects/${projectId}/reject`, { method: "POST", body: JSON.stringify({ reason: r }) }, csrf); notify("Project rejected.", "info"); await load(); }
+    catch (e) { notify((e as Error).message, "error"); } finally { setBusy(false); }
+  }
+  async function uploadBudgetDoc(projectId: string) {
+    const input = document.createElement("input"); input.type = "file"; input.accept = ".pdf,.docx,.doc,.md,.txt";
+    input.onchange = async () => {
+      const file = input.files?.[0]; if (!file) return; setBusy(true);
+      const form = new FormData(); form.append("file", file); form.append("name", file.name); form.append("type", "BUDGET"); form.append("required", "false");
+      try { await cmsApi(`admin/portal/projects/${projectId}/documents`, { method: "POST", body: form }, csrf); notify("Budget document uploaded!", "success"); await load(); }
+      catch (e) { notify((e as Error).message, "error"); } finally { setBusy(false); }
+    }; input.click();
   }
   async function markSrsUploaded() {
     if (!activeProject) return; setBusy(true);
@@ -683,13 +712,33 @@ export default function PortalAdmin({ csrf }: { csrf: string }) {
           <div><h2>Client projects <span className="cms-count">{projects.length}</span></h2><p>Manage projects, assign clients, track tasks and invoices.</p></div>
           <Button variant="contained" startIcon={<Plus size={16} />} onClick={openNewProject}>New project</Button>
         </div>
-        {projects.length ? <div className="cms-table-wrap"><table className="cms-table"><thead><tr><th>Project</th><th>Status</th><th>Progress</th><th>Members</th><th>Tasks</th><th>Actions</th></tr></thead><tbody>
-          {projects.map(p => <tr key={p.id} style={{ cursor: "pointer" }} onClick={() => window.location.href = `/project-admin/${p.id}`}>
+        {projects.length ? <div className="cms-table-wrap"><table className="cms-table"><thead><tr><th>Project</th><th>Status</th><th>Budget Plan</th><th>Progress</th><th>Members</th><th>Tasks</th><th>Actions</th></tr></thead><tbody>
+          {projects.map(p => {
+            const isPending = p.workflow === "PENDING_APPROVAL";
+            const pBudgetDocs = budgetDocs[p.id] || [];
+            return <tr key={p.id} style={{ cursor: "pointer" }} onClick={() => window.open(`/project-admin/${p.id}`, "_blank")}>
             <td><div className="cms-record"><span className="cms-record-icon"><FolderKanban size={18} /></span><div><strong>{p.name}</strong><small style={{ display: "block", opacity: 0.6 }}>{p.code}</small></div></div></td>
-            <td><div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}><Chip size="small" label={p.status} variant="outlined" color={p.status === "ACTIVE" ? "success" : "default"} />{p.workflow && p.workflow !== "ACTIVE" && p.workflow !== "COMPLETED" && <Chip size="small" label={p.workflow.replace(/_/g, " ")} variant="filled" color="warning" />}</div></td>
+            <td><div style={{ display: "flex", gap: 4, flexWrap: "wrap", alignItems: "center" }}>
+              <Chip size="small" label={p.status} variant="outlined" color={p.status === "ACTIVE" ? "success" : "default"} />
+              {p.workflow && p.workflow !== "ACTIVE" && p.workflow !== "COMPLETED" && <Chip size="small" label={p.workflow.replace(/_/g, " ")} variant="filled" color="warning" />}
+              {isPending && <div style={{ display: "flex", gap: 4, marginLeft: 4 }} onClick={e => e.stopPropagation()}>
+                <Button size="small" variant="contained" color="success" onClick={() => approveProjectById(p.id)} disabled={busy} sx={{ minWidth: 0, px: 1, py: 0.25, fontSize: 11, textTransform: "none" }} startIcon={<Check size={12} />}>Approve</Button>
+                <Button size="small" variant="outlined" color="error" onClick={() => rejectProjectById(p.id)} disabled={busy} sx={{ minWidth: 0, px: 1, py: 0.25, fontSize: 11, textTransform: "none" }} startIcon={<XCircle size={12} />}>Reject</Button>
+              </div>}
+            </div></td>
+            <td onClick={e => e.stopPropagation()}><div style={{ display: "flex", gap: 4, alignItems: "center", flexWrap: "wrap" }}>
+              {pBudgetDocs.length > 0 ? pBudgetDocs.map(d => (
+                <Chip key={d.id} size="small" icon={<FileText size={12} />} label={d.name.length > 20 ? d.name.slice(0, 18) + "…" : d.name} variant="outlined" color="info" clickable onClick={async () => {
+                  if (d.name.endsWith(".md") || d.name.endsWith(".txt")) {
+                    try { const res = await fetch(`/api/v1/admin/portal/projects/${p.id}/documents/${d.id}/download`, { credentials: "include" }); const text = await res.text(); setBudgetViewName(d.name); setBudgetViewContent(text); setBudgetViewDlg(true); } catch { window.open(`/api/v1/admin/portal/projects/${p.id}/documents/${d.id}/download`, "_blank"); }
+                  } else { window.open(`/api/v1/admin/portal/projects/${p.id}/documents/${d.id}/download`, "_blank"); }
+                }} onDelete={async (ev) => { ev.stopPropagation(); if (!(await confirmDialog(`Delete budget doc "${d.name}"?`))) return; setBusy(true); try { await cmsApi(`admin/portal/projects/${p.id}/documents/${d.id}`, { method: "DELETE" }, csrf); await load(); } catch {} finally { setBusy(false); } }} />
+              )) : <span style={{ fontSize: 12, opacity: 0.4 }}>None</span>}
+              <IconButton size="small" onClick={() => uploadBudgetDoc(p.id)} title="Upload budget plan"><Upload size={14} /></IconButton>
+            </div></td>
             <td>{p.progress}%</td><td>{p.members.length}</td><td>{p._count.tasks}</td>
             <td><div className="cms-actions" onClick={e => e.stopPropagation()}><IconButton onClick={() => openEditProject(p)}><Pencil size={16} /></IconButton><IconButton color="error" onClick={() => deleteProject(p)}><Trash2 size={16} /></IconButton></div></td>
-          </tr>)}
+          </tr>;})}
         </tbody></table></div> : <div className="cms-empty"><FolderKanban size={34} /><h3>No projects yet</h3><p>Create a project and assign clients.</p></div>}
       </section>}
 
@@ -721,7 +770,7 @@ export default function PortalAdmin({ csrf }: { csrf: string }) {
             <TextField label="Description" multiline minRows={2} value={pDesc} onChange={e => setPDesc(e.target.value)} fullWidth />
             <div className="cms-two"><TextField select label="Status" value={pStatus} onChange={e => setPStatus(e.target.value)}>{["ACTIVE", "ON_HOLD", "COMPLETED", "CANCELLED"].map(v => <MenuItem key={v} value={v}>{v}</MenuItem>)}</TextField><TextField select label="Priority" value={pPriority} onChange={e => setPPriority(e.target.value)}>{["LOW", "MEDIUM", "HIGH", "CRITICAL"].map(v => <MenuItem key={v} value={v}>{v}</MenuItem>)}</TextField></div>
             <div className="cms-two"><TextField label="Start date" type="date" value={pStartDate} onChange={e => setPStartDate(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} /><TextField label="Due date" type="date" value={pDueDate} onChange={e => setPDueDate(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} /></div>
-            <div className="cms-two"><TextField label="Budget" type="number" value={pBudget} onChange={e => setPBudget(e.target.value)} /><TextField label="Progress %" type="number" value={pProgress} onChange={e => setPProgress(e.target.value)} slotProps={{ htmlInput: { min: 0, max: 100 } }} /></div>
+            <TextField label="Progress %" type="number" value={pProgress} onChange={e => setPProgress(e.target.value)} slotProps={{ htmlInput: { min: 0, max: 100 } }} fullWidth />
           </div></DialogContent>
           <DialogActions><Button onClick={() => setProjectDlg(false)}>Cancel</Button><Button type="submit" variant="contained" disabled={busy}>{busy ? "Saving…" : "Save"}</Button></DialogActions>
         </form>
@@ -765,6 +814,38 @@ export default function PortalAdmin({ csrf }: { csrf: string }) {
           </Button>
         </DialogActions>
       </Dialog>
+
+      {/* Budget Document Viewer (Markdown/Text) */}
+      <Dialog open={budgetViewDlg} onClose={() => setBudgetViewDlg(false)} fullWidth maxWidth="md">
+        <DialogTitle sx={{ display: "flex", alignItems: "center", gap: 1 }}><FileText size={20} /> {budgetViewName}</DialogTitle>
+        <DialogContent>
+          {budgetViewName.endsWith(".md") ? (
+            <div style={{ padding: 16 }} dangerouslySetInnerHTML={{ __html: renderMarkdown(budgetViewContent) }} />
+          ) : (
+            <pre style={{ whiteSpace: "pre-wrap", fontFamily: "monospace", fontSize: 13, lineHeight: 1.6, padding: 16 }}>{budgetViewContent}</pre>
+          )}
+        </DialogContent>
+        <DialogActions><Button onClick={() => setBudgetViewDlg(false)}>Close</Button></DialogActions>
+      </Dialog>
     </>
   );
+}
+
+function renderMarkdown(md: string): string {
+  let html = md
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/^### (.+)$/gm, "<h3 style='font-size:16px;font-weight:700;margin:16px 0 8px'>$1</h3>")
+    .replace(/^## (.+)$/gm, "<h2 style='font-size:18px;font-weight:700;margin:20px 0 10px'>$1</h2>")
+    .replace(/^# (.+)$/gm, "<h1 style='font-size:22px;font-weight:700;margin:24px 0 12px'>$1</h1>")
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/\*(.+?)\*/g, "<em>$1</em>")
+    .replace(/`([^`]+)`/g, "<code style='background:rgba(0,0,0,0.15);padding:2px 6px;border-radius:4px;font-size:12px'>$1</code>")
+    .replace(/^[-*] (.+)$/gm, "<li style='margin:4px 0;margin-left:20px'>$1</li>")
+    .replace(/^\d+\. (.+)$/gm, "<li style='margin:4px 0;margin-left:20px;list-style:decimal'>$1</li>")
+    .replace(/^---$/gm, "<hr style='border:none;border-top:1px solid rgba(255,255,255,0.1);margin:16px 0' />")
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, "<a href='$2' target='_blank' style='color:#4493f8'>$1</a>")
+    .replace(/^> (.+)$/gm, "<blockquote style='border-left:3px solid rgba(99,102,241,0.4);padding-left:12px;margin:8px 0;opacity:0.8'>$1</blockquote>")
+    .replace(/\n{2,}/g, "<br/><br/>")
+    .replace(/\n/g, "<br/>");
+  return html;
 }
