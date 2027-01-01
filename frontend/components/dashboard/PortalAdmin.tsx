@@ -6,7 +6,10 @@ import { cmsApi } from "@/services/cmsApi";
 import { useUi } from "@/contexts/UiProvider";
 
 type ClientRecord = { id: string; email: string; name: string; company: string; status: string; mustChangePassword: boolean; lastLoginAt: string | null; createdAt: string; projects: { projectId: string }[] };
-type ProjectRecord = { id: string; name: string; code: string; description: string; status: string; priority: string; progress: number; startDate: string | null; dueDate: string | null; budget: number | null; members: { role: string; client: { id: string; name: string; email: string } }[]; _count: { tasks: number; documents: number; invoices: number } };
+type ProjectRecord = { id: string; name: string; code: string; description: string; status: string; priority: string; progress: number; startDate: string | null; dueDate: string | null; budget: number | null; members: { role: string; client: { id: string; name: string; email: string } }[]; _count: { tasks: number; documents: number; invoices: number }; workflow?: string; requirements?: string; clientCreated?: boolean; totalAmount?: number; paidAmount?: number };
+type QuotationRecord = { id: string; title: string; description: string; amount: number; currency: string; status: string; validUntil: string | null; items: { id: string; description: string; quantity: number; rate: number; amount: number }[]; negotiations: { id: string; message: string; authorType: string; authorName: string; proposedAmount: number | null; createdAt: string }[] };
+type PaymentRecord = { id: string; type: string; amount: number; currency: string; status: string; invoiceName: string | null; invoiceKey: string | null; notes: string | null; adminNotes: string | null; dueDate: string | null; paidAt: string | null };
+type SrsCommentRecord = { id: string; content: string; authorType: string; authorName: string; createdAt: string; replies: { id: string; content: string; authorType: string; authorName: string; createdAt: string }[] };
 type TaskRecord = { id: string; title: string; description: string; type: string; status: string; priority: string; assignee: string; labels: string[]; dueDate: string | null; estimatedHours: number | null; actualHours: number | null; milestone: { id: string; title: string } | null; _count: { comments: number } };
 type Milestone = { id: string; title: string; status: string; dueDate: string | null; sortOrder: number };
 type DocRecord = { id: string; name: string; type: string; size: number; required: boolean; createdAt: string };
@@ -36,7 +39,7 @@ export default function PortalAdmin({ csrf }: { csrf: string }) {
   const [milestones, setMilestones] = useState<Milestone[]>([]);
   const [docs, setDocs] = useState<DocRecord[]>([]);
   const [invoices, setInvoices] = useState<InvRecord[]>([]);
-  const [detailTab, setDetailTab] = useState<"tasks" | "milestones" | "docs" | "invoices" | "members">("tasks");
+  const [detailTab, setDetailTab] = useState<"tasks" | "milestones" | "docs" | "invoices" | "members" | "workflow">("tasks");
 
   // Task dialog
   const [taskDlg, setTaskDlg] = useState(false);
@@ -56,6 +59,17 @@ export default function PortalAdmin({ csrf }: { csrf: string }) {
   const [memberClientId, setMemberClientId] = useState(""); const [memberRole, setMemberRole] = useState("VIEWER");
 
   const [copiedPass, setCopiedPass] = useState("");
+
+  // Workflow state
+  const [quotations, setQuotations] = useState<QuotationRecord[]>([]);
+  const [payments, setPayments] = useState<PaymentRecord[]>([]);
+  const [srsComments, setSrsComments] = useState<SrsCommentRecord[]>([]);
+  const [quotDlg, setQuotDlg] = useState(false);
+  const [qTitle, setQTitle] = useState(""); const [qDesc, setQDesc] = useState(""); const [qCurrency, setQCurrency] = useState("USD"); const [qValidUntil, setQValidUntil] = useState(""); const [qStatus, setQStatus] = useState("DRAFT");
+  const [qItems, setQItems] = useState<{ description: string; quantity: number; rate: number }[]>([{ description: "", quantity: 1, rate: 0 }]);
+  const [editQuot, setEditQuot] = useState<QuotationRecord | null>(null);
+  const [srsReply, setSrsReply] = useState(""); const [replyToComment, setReplyToComment] = useState<string | null>(null);
+  const [payRejectReason, setPayRejectReason] = useState("");
 
   // Invite link dialog
   const [inviteDlg, setInviteDlg] = useState(false);
@@ -116,13 +130,112 @@ export default function PortalAdmin({ csrf }: { csrf: string }) {
 
   async function loadProjectDetail(p: ProjectRecord) {
     setActiveProject(p);
-    const [t, ms, d, inv] = await Promise.all([
+    const [t, ms, d, inv, q, pay, sc] = await Promise.all([
       cmsApi<TaskRecord[]>(`admin/portal/projects/${p.id}/tasks`),
       Promise.resolve([] as Milestone[]),
       cmsApi<DocRecord[]>(`admin/portal/projects/${p.id}/documents`),
       cmsApi<InvRecord[]>(`admin/portal/projects/${p.id}/invoices`),
+      cmsApi<QuotationRecord[]>(`admin/portal/projects/${p.id}/quotations`).catch(() => []),
+      cmsApi<PaymentRecord[]>(`admin/portal/projects/${p.id}/payments`).catch(() => []),
+      cmsApi<SrsCommentRecord[]>(`admin/portal/projects/${p.id}/srs-comments`).catch(() => []),
     ]);
-    setTasks(t); setDocs(d); setInvoices(inv); setDetailTab("tasks");
+    setTasks(t); setDocs(d); setInvoices(inv); setQuotations(q); setPayments(pay); setSrsComments(sc);
+    setDetailTab(p.workflow && p.workflow !== "ACTIVE" && p.workflow !== "COMPLETED" ? "workflow" : "tasks");
+  }
+
+  async function approveProjectRequest() {
+    if (!activeProject) return; setBusy(true);
+    try {
+      await cmsApi(`admin/portal/projects/${activeProject.id}/approve`, { method: "POST" }, csrf);
+      notify("Project approved!", "success");
+      const p = await cmsApi<{ items: ProjectRecord[] }>("admin/portal/projects");
+      const updated = p.items.find(x => x.id === activeProject.id); if (updated) await loadProjectDetail(updated);
+    } catch (e) { notify((e as Error).message, "error"); } finally { setBusy(false); }
+  }
+  async function rejectProjectRequest(reason: string) {
+    if (!activeProject) return; setBusy(true);
+    try {
+      await cmsApi(`admin/portal/projects/${activeProject.id}/reject`, { method: "POST", body: JSON.stringify({ reason }) }, csrf);
+      notify("Project rejected.", "info");
+      const p = await cmsApi<{ items: ProjectRecord[] }>("admin/portal/projects");
+      const updated = p.items.find(x => x.id === activeProject.id); if (updated) await loadProjectDetail(updated);
+    } catch (e) { notify((e as Error).message, "error"); } finally { setBusy(false); }
+  }
+  async function markSrsUploaded() {
+    if (!activeProject) return; setBusy(true);
+    try {
+      await cmsApi(`admin/portal/projects/${activeProject.id}/srs-upload`, { method: "POST" }, csrf);
+      notify("SRS marked as uploaded, client can now review.", "success");
+      const p = await cmsApi<{ items: ProjectRecord[] }>("admin/portal/projects");
+      const updated = p.items.find(x => x.id === activeProject.id); if (updated) await loadProjectDetail(updated);
+    } catch (e) { notify((e as Error).message, "error"); } finally { setBusy(false); }
+  }
+  async function addSrsReply(parentId?: string) {
+    if (!activeProject || !srsReply.trim()) return; setBusy(true);
+    try {
+      await cmsApi(`admin/portal/projects/${activeProject.id}/srs-comments`, { method: "POST", body: JSON.stringify({ content: srsReply, parentId }) }, csrf);
+      setSrsReply(""); setReplyToComment(null);
+      const sc = await cmsApi<SrsCommentRecord[]>(`admin/portal/projects/${activeProject.id}/srs-comments`); setSrsComments(sc);
+    } catch (e) { notify((e as Error).message, "error"); } finally { setBusy(false); }
+  }
+  function openNewQuotation() {
+    setEditQuot(null); setQTitle(""); setQDesc(""); setQCurrency("USD"); setQValidUntil(""); setQStatus("DRAFT");
+    setQItems([{ description: "", quantity: 1, rate: 0 }]); setQuotDlg(true);
+  }
+  function openEditQuotation(q: QuotationRecord) {
+    setEditQuot(q); setQTitle(q.title); setQDesc(q.description); setQCurrency(q.currency);
+    setQValidUntil(q.validUntil?.slice(0, 10) || ""); setQStatus(q.status);
+    setQItems(q.items.map(it => ({ description: it.description, quantity: it.quantity, rate: it.rate })));
+    setQuotDlg(true);
+  }
+  async function saveQuotation(e: React.FormEvent) {
+    e.preventDefault(); if (!activeProject) return; setBusy(true);
+    const body = { title: qTitle, description: qDesc, currency: qCurrency, validUntil: qValidUntil || undefined, status: qStatus, items: qItems };
+    try {
+      if (editQuot) {
+        await cmsApi(`admin/portal/projects/${activeProject.id}/quotations/${editQuot.id}`, { method: "PUT", body: JSON.stringify(body) }, csrf);
+      } else {
+        await cmsApi(`admin/portal/projects/${activeProject.id}/quotations`, { method: "POST", body: JSON.stringify(body) }, csrf);
+      }
+      setQuotDlg(false); notify("Quotation saved.", "success");
+      const q = await cmsApi<QuotationRecord[]>(`admin/portal/projects/${activeProject.id}/quotations`); setQuotations(q);
+      const p = await cmsApi<{ items: ProjectRecord[] }>("admin/portal/projects");
+      const updated = p.items.find(x => x.id === activeProject.id); if (updated) setActiveProject(updated);
+    } catch (e2) { notify((e2 as Error).message, "error"); } finally { setBusy(false); }
+  }
+  async function replyNegotiation(qid: string, message: string) {
+    if (!activeProject) return; setBusy(true);
+    try {
+      await cmsApi(`admin/portal/projects/${activeProject.id}/quotations/${qid}/reply`, { method: "POST", body: JSON.stringify({ message }) }, csrf);
+      const q = await cmsApi<QuotationRecord[]>(`admin/portal/projects/${activeProject.id}/quotations`); setQuotations(q);
+    } catch (e) { notify((e as Error).message, "error"); } finally { setBusy(false); }
+  }
+  async function approvePayment(payId: string) {
+    if (!activeProject) return; setBusy(true);
+    try {
+      await cmsApi(`admin/portal/projects/${activeProject.id}/payments/${payId}/approve`, { method: "POST" }, csrf);
+      notify("Payment approved!", "success");
+      const pay = await cmsApi<PaymentRecord[]>(`admin/portal/projects/${activeProject.id}/payments`); setPayments(pay);
+      const p = await cmsApi<{ items: ProjectRecord[] }>("admin/portal/projects");
+      const updated = p.items.find(x => x.id === activeProject.id); if (updated) setActiveProject(updated);
+    } catch (e) { notify((e as Error).message, "error"); } finally { setBusy(false); }
+  }
+  async function rejectPayment(payId: string, reason: string) {
+    if (!activeProject) return; setBusy(true);
+    try {
+      await cmsApi(`admin/portal/projects/${activeProject.id}/payments/${payId}/reject`, { method: "POST", body: JSON.stringify({ reason }) }, csrf);
+      notify("Payment rejected.", "info");
+      const pay = await cmsApi<PaymentRecord[]>(`admin/portal/projects/${activeProject.id}/payments`); setPayments(pay);
+    } catch (e) { notify((e as Error).message, "error"); } finally { setBusy(false); }
+  }
+  async function startProject() {
+    if (!activeProject) return; setBusy(true);
+    try {
+      await cmsApi(`admin/portal/projects/${activeProject.id}/start`, { method: "POST" }, csrf);
+      notify("Project started!", "success");
+      const p = await cmsApi<{ items: ProjectRecord[] }>("admin/portal/projects");
+      const updated = p.items.find(x => x.id === activeProject.id); if (updated) await loadProjectDetail(updated);
+    } catch (e) { notify((e as Error).message, "error"); } finally { setBusy(false); }
   }
 
   // Client CRUD
@@ -273,6 +386,9 @@ export default function PortalAdmin({ csrf }: { csrf: string }) {
           <Button variant="outlined" onClick={() => openEditProject(activeProject)}>Edit project</Button>
         </div>
         <div style={{ display: "flex", gap: 8, margin: "16px 0" }}>
+          {activeProject.workflow && activeProject.workflow !== "ACTIVE" && activeProject.workflow !== "COMPLETED" && (
+            <Chip label="Workflow" variant={detailTab === "workflow" ? "filled" : "outlined"} onClick={() => setDetailTab("workflow")} color={detailTab === "workflow" ? "warning" : "default"} />
+          )}
           {(["tasks", "milestones", "docs", "invoices", "members"] as const).map(t => (
             <Chip key={t} label={t.charAt(0).toUpperCase() + t.slice(1)} variant={detailTab === t ? "filled" : "outlined"} onClick={() => setDetailTab(t)} color={detailTab === t ? "primary" : "default"} />
           ))}
@@ -317,6 +433,127 @@ export default function PortalAdmin({ csrf }: { csrf: string }) {
           <div className="cms-table-wrap"><table className="cms-table"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Actions</th></tr></thead><tbody>
             {activeProject.members.map(m => <tr key={m.client.id}><td><strong>{m.client.name}</strong></td><td>{m.client.email}</td><td>{m.role}</td><td><IconButton color="error" onClick={() => removeMember(m.client.id)}><Trash2 size={16} /></IconButton></td></tr>)}
           </tbody></table></div>
+        </>}
+
+        {detailTab === "workflow" && <>
+          <Alert severity="info" sx={{ mb: 2 }}>Current workflow step: <strong>{activeProject.workflow?.replace(/_/g, " ")}</strong></Alert>
+
+          {activeProject.workflow === "PENDING_APPROVAL" && (
+            <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
+              <Button variant="contained" color="success" onClick={approveProjectRequest} disabled={busy}>Approve Project</Button>
+              <Button variant="outlined" color="error" onClick={() => { const r = prompt("Reason for rejection?"); if (r) rejectProjectRequest(r); }}>Reject</Button>
+            </div>
+          )}
+
+          {(activeProject.workflow === "REQUIREMENTS_UPLOAD" || activeProject.workflow === "REQUIREMENTS_UPLOADED") && (
+            <div style={{ marginBottom: 16 }}>
+              <h4>Client Requirements</h4>
+              {activeProject.requirements ? <pre style={{ background: "#1a1a2e", padding: 12, borderRadius: 8, fontSize: 13, whiteSpace: "pre-wrap", maxHeight: 300, overflow: "auto" }}>{activeProject.requirements}</pre> : <p style={{ color: "#888" }}>Client has not submitted requirements yet.</p>}
+              <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+                <Button variant="contained" color="error" startIcon={<Upload size={16} />} onClick={() => uploadDoc("SRS", true)}>Upload SRS Document</Button>
+                {docs.some(d => d.type === "SRS") && <Button variant="contained" color="warning" onClick={markSrsUploaded}>Notify Client (SRS Ready)</Button>}
+              </div>
+            </div>
+          )}
+
+          {activeProject.workflow === "SRS_REVIEW" && (
+            <div style={{ marginBottom: 16 }}>
+              <h4>SRS Review — Comments</h4>
+              <div style={{ maxHeight: 400, overflow: "auto", marginBottom: 12 }}>
+                {srsComments.map(c => (
+                  <div key={c.id} style={{ marginBottom: 8, padding: 8, background: c.authorType === "ADMIN" ? "#1a2744" : "#2a1a44", borderRadius: 6, fontSize: 13 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}><strong style={{ color: c.authorType === "ADMIN" ? "#60a5fa" : "#a78bfa" }}>{c.authorName}</strong><span style={{ fontSize: 11, color: "#666" }}>{new Date(c.createdAt).toLocaleString()}</span></div>
+                    <p style={{ margin: 0 }}>{c.content}</p>
+                    <Button size="small" onClick={() => setReplyToComment(c.id)}>Reply</Button>
+                    {c.replies.map(r => (
+                      <div key={r.id} style={{ marginLeft: 16, marginTop: 4, padding: 6, background: r.authorType === "ADMIN" ? "#1a2744" : "#2a1a44", borderRadius: 4, fontSize: 12 }}>
+                        <strong style={{ color: r.authorType === "ADMIN" ? "#60a5fa" : "#a78bfa" }}>{r.authorName}:</strong> {r.content}
+                      </div>
+                    ))}
+                    {replyToComment === c.id && (
+                      <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
+                        <TextField size="small" fullWidth value={srsReply} onChange={e => setSrsReply(e.target.value)} placeholder="Reply…" onKeyDown={e => { if (e.key === "Enter") addSrsReply(c.id); }} />
+                        <Button variant="contained" size="small" onClick={() => addSrsReply(c.id)} disabled={busy}>Send</Button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+              <div style={{ display: "flex", gap: 8 }}>
+                <TextField size="small" fullWidth value={srsReply} onChange={e => setSrsReply(e.target.value)} placeholder="Add a comment…" onKeyDown={e => { if (e.key === "Enter" && !replyToComment) addSrsReply(); }} />
+                <Button variant="contained" onClick={() => addSrsReply()} disabled={busy || !srsReply.trim()}>Comment</Button>
+              </div>
+            </div>
+          )}
+
+          {(activeProject.workflow === "SRS_APPROVED" || activeProject.workflow === "QUOTATION_REVIEW" || activeProject.workflow === "QUOTATION_NEGOTIATING" || activeProject.workflow === "QUOTATION_APPROVED") && (
+            <div style={{ marginBottom: 16 }}>
+              <div className="cms-toolbar"><div><h4>Quotations</h4></div><Button variant="contained" startIcon={<Plus size={16} />} onClick={openNewQuotation}>Create Quotation</Button></div>
+              {quotations.map(q => (
+                <div key={q.id} style={{ background: "#111827", border: "1px solid #1f2937", borderRadius: 8, padding: 16, marginBottom: 12 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
+                    <h4 style={{ margin: 0 }}>{q.title}</h4>
+                    <Chip size="small" label={q.status} color={q.status === "APPROVED" ? "success" : q.status === "NEGOTIATING" ? "warning" : q.status === "SENT" ? "info" : "default"} />
+                  </div>
+                  {q.description && <p style={{ fontSize: 13, color: "#9ca3af", margin: "0 0 8px" }}>{q.description}</p>}
+                  <table style={{ width: "100%", fontSize: 13, marginBottom: 8 }}><thead><tr><th style={{ textAlign: "left" }}>Item</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead><tbody>
+                    {q.items.map(it => <tr key={it.id}><td>{it.description}</td><td style={{ textAlign: "center" }}>{it.quantity}</td><td style={{ textAlign: "right" }}>{q.currency} {it.rate}</td><td style={{ textAlign: "right" }}>{q.currency} {it.amount}</td></tr>)}
+                    <tr><td colSpan={3} style={{ textAlign: "right", fontWeight: 700, paddingTop: 8 }}>Total:</td><td style={{ textAlign: "right", fontWeight: 700, paddingTop: 8 }}>{q.currency} {q.amount.toLocaleString()}</td></tr>
+                  </tbody></table>
+                  {q.negotiations.length > 0 && (
+                    <div style={{ marginTop: 8 }}>
+                      <h5 style={{ margin: "0 0 4px", fontSize: 12, textTransform: "uppercase", color: "#6b7280" }}>Negotiations</h5>
+                      {q.negotiations.map(n => (
+                        <div key={n.id} style={{ fontSize: 12, padding: 6, background: n.authorType === "ADMIN" ? "#1a2744" : "#2a1a44", borderRadius: 4, marginBottom: 4 }}>
+                          <strong style={{ color: n.authorType === "ADMIN" ? "#60a5fa" : "#a78bfa" }}>{n.authorName}:</strong> {n.message}
+                          {n.proposedAmount && <span style={{ color: "#34d399", marginLeft: 8 }}>Proposed: {q.currency} {n.proposedAmount}</span>}
+                        </div>
+                      ))}
+                      {q.status === "NEGOTIATING" && (
+                        <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
+                          <TextField size="small" fullWidth placeholder="Reply to negotiation…" onKeyDown={e => { if (e.key === "Enter") replyNegotiation(q.id, (e.target as HTMLInputElement).value); }} />
+                          <Button variant="contained" size="small" onClick={(e) => { const input = (e.currentTarget.previousSibling as HTMLElement)?.querySelector("input"); if (input?.value) replyNegotiation(q.id, input.value); }}>Reply</Button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+                    {q.status === "DRAFT" && <Button size="small" variant="contained" onClick={() => openEditQuotation(q)}>Edit</Button>}
+                    {q.status === "DRAFT" && <Button size="small" variant="contained" color="info" onClick={async () => { await cmsApi(`admin/portal/projects/${activeProject.id}/quotations/${q.id}`, { method: "PUT", body: JSON.stringify({ status: "SENT" }) }, csrf); const qs = await cmsApi<QuotationRecord[]>(`admin/portal/projects/${activeProject.id}/quotations`); setQuotations(qs); const p = await cmsApi<{ items: ProjectRecord[] }>("admin/portal/projects"); const up = p.items.find(x => x.id === activeProject.id); if (up) setActiveProject(up); notify("Quotation sent to client.", "success"); }}>Send to Client</Button>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {(activeProject.workflow === "INITIAL_PAYMENT" || activeProject.workflow === "QUOTATION_APPROVED") && (
+            <div style={{ marginBottom: 16 }}>
+              <h4>Payment Management</h4>
+              {payments.map(p => (
+                <div key={p.id} style={{ background: "#111827", border: "1px solid #1f2937", borderRadius: 8, padding: 16, marginBottom: 8 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between" }}>
+                    <span><strong>{p.type}</strong> — {p.currency} {p.amount.toLocaleString()}</span>
+                    <Chip size="small" label={p.status} color={p.status === "APPROVED" ? "success" : p.status === "UPLOADED" ? "info" : p.status === "REJECTED" ? "error" : "default"} />
+                  </div>
+                  {p.invoiceName && <p style={{ fontSize: 12, color: "#60a5fa", marginTop: 4 }}>Invoice: {p.invoiceName}</p>}
+                  {p.notes && <p style={{ fontSize: 12, color: "#9ca3af", marginTop: 2 }}>{p.notes}</p>}
+                  {p.status === "UPLOADED" && (
+                    <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+                      <Button variant="contained" color="success" size="small" onClick={() => approvePayment(p.id)} disabled={busy}>Approve</Button>
+                      <Button variant="outlined" color="error" size="small" onClick={() => { const r = prompt("Reason for rejection?"); if (r) rejectPayment(p.id, r); }}>Reject</Button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {activeProject.workflow === "PAYMENT_APPROVED" && (
+            <div style={{ marginBottom: 16 }}>
+              <Alert severity="success" sx={{ mb: 2 }}>Initial payment approved. Ready to start the project.</Alert>
+              <Button variant="contained" color="success" size="large" onClick={startProject} disabled={busy}>Start Project</Button>
+            </div>
+          )}
         </>}
       </section>
 
@@ -385,6 +622,35 @@ export default function PortalAdmin({ csrf }: { csrf: string }) {
           <DialogActions><Button onClick={() => setMemberDlg(false)}>Cancel</Button><Button type="submit" variant="contained" disabled={busy}>Add</Button></DialogActions>
         </form>
       </Dialog>
+
+      {/* Quotation Dialog */}
+      <Dialog open={quotDlg} onClose={() => setQuotDlg(false)} fullWidth maxWidth="sm">
+        <form onSubmit={saveQuotation}>
+          <DialogTitle>{editQuot ? "Edit" : "New"} Quotation</DialogTitle>
+          <DialogContent><div className="cms-form">
+            <TextField autoFocus label="Title" required fullWidth value={qTitle} onChange={e => setQTitle(e.target.value)} />
+            <TextField label="Description" multiline minRows={2} fullWidth value={qDesc} onChange={e => setQDesc(e.target.value)} />
+            <div className="cms-two">
+              <TextField select label="Currency" value={qCurrency} onChange={e => setQCurrency(e.target.value)}>{["USD", "EUR", "GBP", "LKR", "AUD"].map(v => <MenuItem key={v} value={v}>{v}</MenuItem>)}</TextField>
+              <TextField label="Valid until" type="date" value={qValidUntil} onChange={e => setQValidUntil(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
+            </div>
+            <TextField select label="Status" value={qStatus} onChange={e => setQStatus(e.target.value)}>{["DRAFT", "SENT"].map(v => <MenuItem key={v} value={v}>{v}</MenuItem>)}</TextField>
+            <h4 style={{ margin: "8px 0 0", fontSize: 13, fontWeight: 600 }}>Line items</h4>
+            {qItems.map((it, i) => (
+              <div key={i} style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                <TextField label="Description" size="small" sx={{ flex: 2 }} value={it.description} onChange={e => { const c = [...qItems]; c[i].description = e.target.value; setQItems(c); }} />
+                <TextField label="Qty" size="small" type="number" sx={{ width: 80 }} value={it.quantity} onChange={e => { const c = [...qItems]; c[i].quantity = Number(e.target.value) || 1; setQItems(c); }} />
+                <TextField label="Rate" size="small" type="number" sx={{ width: 100 }} value={it.rate} onChange={e => { const c = [...qItems]; c[i].rate = Number(e.target.value) || 0; setQItems(c); }} />
+                <span style={{ fontSize: 13, minWidth: 60, textAlign: "right" }}>${(it.quantity * it.rate).toFixed(2)}</span>
+                {qItems.length > 1 && <IconButton size="small" onClick={() => setQItems(qItems.filter((_, j) => j !== i))}><X size={14} /></IconButton>}
+              </div>
+            ))}
+            <Button size="small" onClick={() => setQItems([...qItems, { description: "", quantity: 1, rate: 0 }])}>+ Add item</Button>
+            <div style={{ textAlign: "right", fontWeight: 600, fontSize: 14 }}>Total: {qCurrency} {qItems.reduce((s, it) => s + it.quantity * it.rate, 0).toFixed(2)}</div>
+          </div></DialogContent>
+          <DialogActions><Button onClick={() => setQuotDlg(false)}>Cancel</Button><Button type="submit" variant="contained" disabled={busy}>{busy ? "Saving…" : "Save"}</Button></DialogActions>
+        </form>
+      </Dialog>
     </>
   );
 
@@ -420,7 +686,7 @@ export default function PortalAdmin({ csrf }: { csrf: string }) {
         {projects.length ? <div className="cms-table-wrap"><table className="cms-table"><thead><tr><th>Project</th><th>Status</th><th>Progress</th><th>Members</th><th>Tasks</th><th>Actions</th></tr></thead><tbody>
           {projects.map(p => <tr key={p.id} style={{ cursor: "pointer" }} onClick={() => loadProjectDetail(p)}>
             <td><div className="cms-record"><span className="cms-record-icon"><FolderKanban size={18} /></span><div><strong>{p.name}</strong><small style={{ display: "block", opacity: 0.6 }}>{p.code}</small></div></div></td>
-            <td><Chip size="small" label={p.status} variant="outlined" color={p.status === "ACTIVE" ? "success" : "default"} /></td>
+            <td><div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}><Chip size="small" label={p.status} variant="outlined" color={p.status === "ACTIVE" ? "success" : "default"} />{p.workflow && p.workflow !== "ACTIVE" && p.workflow !== "COMPLETED" && <Chip size="small" label={p.workflow.replace(/_/g, " ")} variant="filled" color="warning" />}</div></td>
             <td>{p.progress}%</td><td>{p.members.length}</td><td>{p._count.tasks}</td>
             <td><div className="cms-actions" onClick={e => e.stopPropagation()}><IconButton onClick={() => openEditProject(p)}><Pencil size={16} /></IconButton><IconButton color="error" onClick={() => deleteProject(p)}><Trash2 size={16} /></IconButton></div></td>
           </tr>)}

@@ -277,6 +277,194 @@ export class PortalController {
       take: 50,
     });
   }
+
+  // ─── Workflow: Client creates project request ───
+  @Post("projects/request")
+  async requestProject(@Req() req: Request, @Body() body: Record<string, unknown>) {
+    const client = await authenticate(this.db, req);
+    requirePasswordChanged(client);
+    const name = String(body.name || "").trim();
+    if (!name) throw new BadRequestException("Project name is required");
+    const code = "REQ-" + Date.now().toString(36).toUpperCase();
+    const project = await this.db.clientProject.create({
+      data: {
+        name, code, description: String(body.description || ""),
+        requirements: String(body.requirements || ""),
+        status: "PENDING", workflow: "PENDING_APPROVAL", clientCreated: true,
+        members: { create: { clientId: client.id, role: "OWNER" } },
+      },
+    });
+    await this.db.projectActivity.create({
+      data: { projectId: project.id, clientId: client.id, action: "PROJECT_REQUESTED", detail: `${client.name} submitted a project request` },
+    });
+    return project;
+  }
+
+  // ─── Workflow: Upload requirements ───
+  @Post("projects/:id/requirements")
+  @UseInterceptors(FileInterceptor("file"))
+  async uploadRequirements(@Req() req: Request, @Param("id") id: string, @Body() body: Record<string, unknown>, @UploadedFile() file?: { buffer: Buffer; originalname: string; mimetype: string; size: number }) {
+    const client = await authenticate(this.db, req);
+    requirePasswordChanged(client);
+    await checkProjectAccess(this.db, client.id, id);
+    const project = await this.db.clientProject.findUnique({ where: { id } });
+    if (!project) throw new NotFoundException();
+    const updates: Record<string, unknown> = {};
+    if (body.requirements) updates.requirements = String(body.requirements);
+    if (project.workflow === "PENDING_APPROVAL" || project.workflow === "REQUIREMENTS_UPLOAD") {
+      updates.workflow = "REQUIREMENTS_UPLOADED";
+    }
+    await this.db.clientProject.update({ where: { id }, data: updates });
+    if (file) {
+      const key = `portal/${id}/requirements/${randomUUID()}-${file.originalname}`;
+      const s3 = getS3();
+      if (s3) await s3.send(new PutObjectCommand({ Bucket: s3Bucket(), Key: key, Body: file.buffer, ContentType: file.mimetype }));
+      await this.db.projectDocument.create({
+        data: { projectId: id, name: file.originalname, type: "REQUIREMENTS", fileKey: key, fileUrl: key, mimeType: file.mimetype, size: file.size, uploadedBy: client.name },
+      });
+    }
+    await this.db.projectActivity.create({
+      data: { projectId: id, clientId: client.id, action: "REQUIREMENTS_UPLOADED", detail: `${client.name} uploaded requirements` },
+    });
+    return { ok: true };
+  }
+
+  // ─── Workflow: SRS comments ───
+  @Get("projects/:id/srs-comments")
+  async srsComments(@Req() req: Request, @Param("id") id: string) {
+    const client = await authenticate(this.db, req);
+    requirePasswordChanged(client);
+    await checkProjectAccess(this.db, client.id, id);
+    return this.db.srsComment.findMany({
+      where: { projectId: id, parentId: null },
+      orderBy: { createdAt: "asc" },
+      include: { replies: { orderBy: { createdAt: "asc" } } },
+    });
+  }
+
+  @Post("projects/:id/srs-comments")
+  async addSrsComment(@Req() req: Request, @Param("id") id: string, @Body() body: Record<string, unknown>) {
+    const client = await authenticate(this.db, req);
+    requirePasswordChanged(client);
+    await checkProjectAccess(this.db, client.id, id);
+    if (!body.content) throw new BadRequestException("Content is required");
+    return this.db.srsComment.create({
+      data: {
+        projectId: id, content: String(body.content), authorType: "CLIENT", authorName: client.name,
+        parentId: body.parentId ? String(body.parentId) : undefined, documentId: body.documentId ? String(body.documentId) : undefined,
+      },
+    });
+  }
+
+  // ─── Workflow: Approve SRS ───
+  @Post("projects/:id/srs-approve")
+  async approveSrs(@Req() req: Request, @Param("id") id: string) {
+    const client = await authenticate(this.db, req);
+    requirePasswordChanged(client);
+    await checkProjectAccess(this.db, client.id, id);
+    await this.db.clientProject.update({ where: { id }, data: { srsApproved: true, workflow: "SRS_APPROVED" } });
+    await this.db.projectActivity.create({
+      data: { projectId: id, clientId: client.id, action: "SRS_APPROVED", detail: `${client.name} approved the SRS document` },
+    });
+    return { ok: true };
+  }
+
+  // ─── Workflow: Quotation ───
+  @Get("projects/:id/quotations")
+  async quotations(@Req() req: Request, @Param("id") id: string) {
+    const client = await authenticate(this.db, req);
+    requirePasswordChanged(client);
+    await checkProjectAccess(this.db, client.id, id);
+    return this.db.projectQuotation.findMany({
+      where: { projectId: id, status: { not: "DRAFT" } },
+      orderBy: { createdAt: "desc" },
+      include: { items: true, negotiations: { orderBy: { createdAt: "asc" } } },
+    });
+  }
+
+  @Post("projects/:id/quotations/:qid/negotiate")
+  async negotiate(@Req() req: Request, @Param("id") id: string, @Param("qid") qid: string, @Body() body: Record<string, unknown>) {
+    const client = await authenticate(this.db, req);
+    requirePasswordChanged(client);
+    await checkProjectAccess(this.db, client.id, id);
+    if (!body.message) throw new BadRequestException("Message is required");
+    await this.db.projectQuotation.update({ where: { id: qid }, data: { status: "NEGOTIATING" } });
+    const neg = await this.db.quotationNegotiation.create({
+      data: {
+        quotationId: qid, message: String(body.message), authorType: "CLIENT", authorName: client.name,
+        proposedAmount: body.proposedAmount ? Number(body.proposedAmount) : undefined,
+      },
+    });
+    await this.db.clientProject.update({ where: { id }, data: { workflow: "QUOTATION_NEGOTIATING" } });
+    await this.db.projectActivity.create({
+      data: { projectId: id, clientId: client.id, action: "QUOTATION_NEGOTIATED", detail: `${client.name} sent a negotiation message` },
+    });
+    return neg;
+  }
+
+  @Post("projects/:id/quotations/:qid/approve")
+  async approveQuotation(@Req() req: Request, @Param("id") id: string, @Param("qid") qid: string) {
+    const client = await authenticate(this.db, req);
+    requirePasswordChanged(client);
+    await checkProjectAccess(this.db, client.id, id);
+    const q = await this.db.projectQuotation.findFirst({ where: { id: qid, projectId: id } });
+    if (!q) throw new NotFoundException();
+    await this.db.projectQuotation.update({ where: { id: qid }, data: { status: "APPROVED" } });
+    await this.db.clientProject.update({ where: { id }, data: { quotationApproved: true, totalAmount: q.amount, workflow: "QUOTATION_APPROVED" } });
+    await this.db.projectActivity.create({
+      data: { projectId: id, clientId: client.id, action: "QUOTATION_APPROVED", detail: `${client.name} approved the quotation` },
+    });
+    return { ok: true };
+  }
+
+  // ─── Workflow: Payment plan ───
+  @Post("projects/:id/payment-plan")
+  async selectPaymentPlan(@Req() req: Request, @Param("id") id: string, @Body() body: Record<string, unknown>) {
+    const client = await authenticate(this.db, req);
+    requirePasswordChanged(client);
+    await checkProjectAccess(this.db, client.id, id);
+    const plan = String(body.plan || "");
+    if (!["ONE_TIME", "INSTALLMENTS"].includes(plan)) throw new BadRequestException("Plan must be ONE_TIME or INSTALLMENTS");
+    const project = await this.db.clientProject.findUnique({ where: { id } });
+    if (!project || !project.totalAmount) throw new BadRequestException("Quotation must be approved first");
+    const initialAmount = Math.ceil(project.totalAmount * 0.3);
+    await this.db.clientProject.update({ where: { id }, data: { paymentPlan: plan, workflow: "INITIAL_PAYMENT" } });
+    await this.db.projectPayment.create({
+      data: { projectId: id, type: "INITIAL", amount: initialAmount, currency: "USD", status: "PENDING", notes: "30% initial payment required before project starts" },
+    });
+    await this.db.projectActivity.create({
+      data: { projectId: id, clientId: client.id, action: "PAYMENT_PLAN_SELECTED", detail: `${client.name} selected ${plan === "ONE_TIME" ? "one-time" : "installments"} payment plan` },
+    });
+    return { ok: true, initialAmount };
+  }
+
+  // ─── Workflow: Payments ───
+  @Get("projects/:id/payments")
+  async payments(@Req() req: Request, @Param("id") id: string) {
+    const client = await authenticate(this.db, req);
+    requirePasswordChanged(client);
+    await checkProjectAccess(this.db, client.id, id);
+    return this.db.projectPayment.findMany({ where: { projectId: id }, orderBy: { createdAt: "desc" } });
+  }
+
+  @Post("projects/:id/payments/:payId/upload")
+  @UseInterceptors(FileInterceptor("file"))
+  async uploadPaymentInvoice(@Req() req: Request, @Param("id") id: string, @Param("payId") payId: string, @UploadedFile() file: { buffer: Buffer; originalname: string; mimetype: string; size: number }) {
+    const client = await authenticate(this.db, req);
+    requirePasswordChanged(client);
+    await checkProjectAccess(this.db, client.id, id);
+    if (!file) throw new BadRequestException("File is required");
+    const payment = await this.db.projectPayment.findFirst({ where: { id: payId, projectId: id } });
+    if (!payment) throw new NotFoundException();
+    const key = `portal/${id}/payments/${randomUUID()}-${file.originalname}`;
+    const s3 = getS3();
+    if (s3) await s3.send(new PutObjectCommand({ Bucket: s3Bucket(), Key: key, Body: file.buffer, ContentType: file.mimetype }));
+    await this.db.projectPayment.update({ where: { id: payId }, data: { invoiceKey: key, invoiceUrl: key, invoiceName: file.originalname, status: "UPLOADED" } });
+    await this.db.projectActivity.create({
+      data: { projectId: id, clientId: client.id, action: "PAYMENT_UPLOADED", detail: `${client.name} uploaded payment invoice` },
+    });
+    return { ok: true };
+  }
 }
 
 // ─── Admin Portal Management ───
@@ -674,6 +862,211 @@ export class AdminPortalController {
     const inv = await this.db.invoice.findFirst({ where: { id: invId, projectId: id } });
     if (!inv) throw new NotFoundException();
     await this.db.invoice.delete({ where: { id: invId } });
+    return { ok: true };
+  }
+
+  // ─── Workflow: Approve/reject project request ───
+  @Put("projects/:id/workflow")
+  async updateWorkflow(@Param("id") id: string, @Body() body: Record<string, unknown>) {
+    const project = await this.db.clientProject.findUnique({ where: { id } });
+    if (!project) throw new NotFoundException();
+    const data: Record<string, unknown> = {};
+    if (body.workflow) data.workflow = String(body.workflow);
+    if (body.status) data.status = String(body.status);
+    return this.db.clientProject.update({ where: { id }, data });
+  }
+
+  @Post("projects/:id/approve")
+  async approveProject(@Param("id") id: string) {
+    const project = await this.db.clientProject.findUnique({ where: { id } });
+    if (!project) throw new NotFoundException();
+    await this.db.clientProject.update({ where: { id }, data: { workflow: "REQUIREMENTS_UPLOAD", status: "PENDING" } });
+    await this.db.projectActivity.create({
+      data: { projectId: id, action: "PROJECT_APPROVED", detail: "Admin approved the project request", adminName: "Admin" },
+    });
+    return { ok: true };
+  }
+
+  @Post("projects/:id/reject")
+  async rejectProject(@Param("id") id: string, @Body() body: Record<string, unknown>) {
+    const project = await this.db.clientProject.findUnique({ where: { id } });
+    if (!project) throw new NotFoundException();
+    await this.db.clientProject.update({ where: { id }, data: { workflow: "REJECTED", status: "CANCELLED" } });
+    await this.db.projectActivity.create({
+      data: { projectId: id, action: "PROJECT_REJECTED", detail: `Admin rejected the project: ${body.reason || "No reason given"}`, adminName: "Admin" },
+    });
+    return { ok: true };
+  }
+
+  // ─── Workflow: SRS management ───
+  @Get("projects/:id/srs-comments")
+  async srsComments(@Param("id") id: string) {
+    return this.db.srsComment.findMany({
+      where: { projectId: id, parentId: null },
+      orderBy: { createdAt: "asc" },
+      include: { replies: { orderBy: { createdAt: "asc" } } },
+    });
+  }
+
+  @Post("projects/:id/srs-comments")
+  async addSrsComment(@Param("id") id: string, @Body() body: Record<string, unknown>) {
+    if (!body.content) throw new BadRequestException("Content is required");
+    return this.db.srsComment.create({
+      data: {
+        projectId: id, content: String(body.content), authorType: "ADMIN", authorName: "Admin",
+        parentId: body.parentId ? String(body.parentId) : undefined,
+      },
+    });
+  }
+
+  @Post("projects/:id/srs-upload")
+  async markSrsUploaded(@Param("id") id: string) {
+    await this.db.clientProject.update({ where: { id }, data: { workflow: "SRS_REVIEW" } });
+    await this.db.projectActivity.create({
+      data: { projectId: id, action: "SRS_UPLOADED", detail: "Admin uploaded the SRS document for review", adminName: "Admin" },
+    });
+    return { ok: true };
+  }
+
+  // ─── Workflow: Quotations ───
+  @Get("projects/:id/quotations")
+  async listQuotations(@Param("id") id: string) {
+    return this.db.projectQuotation.findMany({
+      where: { projectId: id },
+      orderBy: { createdAt: "desc" },
+      include: { items: true, negotiations: { orderBy: { createdAt: "asc" } } },
+    });
+  }
+
+  @Post("projects/:id/quotations")
+  async createQuotation(@Param("id") id: string, @Body() body: Record<string, unknown>) {
+    const title = String(body.title || "").trim();
+    if (!title) throw new BadRequestException("Title is required");
+    const items = (body.items as Record<string, unknown>[]) || [];
+    let amount = 0;
+    const quotation = await this.db.projectQuotation.create({
+      data: {
+        projectId: id, title, description: String(body.description || ""),
+        amount: 0, currency: String(body.currency || "USD"),
+        status: String(body.status || "DRAFT"),
+        validUntil: body.validUntil ? new Date(String(body.validUntil)) : undefined,
+      },
+    });
+    if (items.length) {
+      const rows = items.map(it => {
+        const qty = Number(it.quantity) || 1;
+        const rate = Number(it.rate) || 0;
+        const amt = qty * rate;
+        amount += amt;
+        return { quotationId: quotation.id, description: String(it.description || ""), quantity: qty, rate, amount: amt };
+      });
+      await this.db.quotationItem.createMany({ data: rows });
+    }
+    await this.db.projectQuotation.update({ where: { id: quotation.id }, data: { amount } });
+    if (body.status === "SENT") {
+      await this.db.clientProject.update({ where: { id }, data: { workflow: "QUOTATION_REVIEW" } });
+      await this.db.projectActivity.create({
+        data: { projectId: id, action: "QUOTATION_SENT", detail: "Admin sent a quotation for review", adminName: "Admin" },
+      });
+    }
+    return { ...quotation, amount };
+  }
+
+  @Put("projects/:id/quotations/:qid")
+  async updateQuotation(@Param("id") id: string, @Param("qid") qid: string, @Body() body: Record<string, unknown>) {
+    const q = await this.db.projectQuotation.findFirst({ where: { id: qid, projectId: id } });
+    if (!q) throw new NotFoundException();
+    const data: Record<string, unknown> = {};
+    if (body.title) data.title = String(body.title);
+    if (body.description !== undefined) data.description = String(body.description);
+    if (body.status) data.status = String(body.status);
+    if (body.validUntil) data.validUntil = new Date(String(body.validUntil));
+    if (body.items && Array.isArray(body.items)) {
+      await this.db.quotationItem.deleteMany({ where: { quotationId: qid } });
+      let amount = 0;
+      const rows = (body.items as Record<string, unknown>[]).map(it => {
+        const qty = Number(it.quantity) || 1;
+        const rate = Number(it.rate) || 0;
+        const amt = qty * rate;
+        amount += amt;
+        return { quotationId: qid, description: String(it.description || ""), quantity: qty, rate, amount: amt };
+      });
+      await this.db.quotationItem.createMany({ data: rows });
+      data.amount = amount;
+    }
+    const updated = await this.db.projectQuotation.update({ where: { id: qid }, data, include: { items: true } });
+    if (body.status === "SENT") {
+      await this.db.clientProject.update({ where: { id }, data: { workflow: "QUOTATION_REVIEW" } });
+    }
+    return updated;
+  }
+
+  @Post("projects/:id/quotations/:qid/reply")
+  async replyNegotiation(@Param("id") id: string, @Param("qid") qid: string, @Body() body: Record<string, unknown>) {
+    if (!body.message) throw new BadRequestException("Message required");
+    return this.db.quotationNegotiation.create({
+      data: {
+        quotationId: qid, message: String(body.message), authorType: "ADMIN", authorName: "Admin",
+        proposedAmount: body.proposedAmount ? Number(body.proposedAmount) : undefined,
+      },
+    });
+  }
+
+  @Delete("projects/:id/quotations/:qid")
+  async deleteQuotation(@Param("id") id: string, @Param("qid") qid: string) {
+    await this.db.projectQuotation.delete({ where: { id: qid } });
+    return { ok: true };
+  }
+
+  // ─── Workflow: Payments management ───
+  @Get("projects/:id/payments")
+  async listPayments(@Param("id") id: string) {
+    return this.db.projectPayment.findMany({ where: { projectId: id }, orderBy: { createdAt: "desc" } });
+  }
+
+  @Post("projects/:id/payments/:payId/approve")
+  async approvePayment(@Param("id") id: string, @Param("payId") payId: string) {
+    const payment = await this.db.projectPayment.findFirst({ where: { id: payId, projectId: id } });
+    if (!payment) throw new NotFoundException();
+    await this.db.projectPayment.update({ where: { id: payId }, data: { status: "APPROVED", paidAt: new Date() } });
+    const project = await this.db.clientProject.findUnique({ where: { id } });
+    if (project) {
+      const newPaid = (project.paidAmount || 0) + payment.amount;
+      await this.db.clientProject.update({ where: { id }, data: { paidAmount: newPaid } });
+    }
+    if (payment.type === "INITIAL") {
+      await this.db.clientProject.update({ where: { id }, data: { workflow: "PAYMENT_APPROVED" } });
+    }
+    await this.db.projectActivity.create({
+      data: { projectId: id, action: "PAYMENT_APPROVED", detail: `Admin approved ${payment.type} payment of $${payment.amount}`, adminName: "Admin" },
+    });
+    return { ok: true };
+  }
+
+  @Post("projects/:id/payments/:payId/reject")
+  async rejectPayment(@Param("id") id: string, @Param("payId") payId: string, @Body() body: Record<string, unknown>) {
+    await this.db.projectPayment.update({
+      where: { id: payId },
+      data: { status: "REJECTED", adminNotes: String(body.reason || "Payment rejected") },
+    });
+    await this.db.projectActivity.create({
+      data: { projectId: id, action: "PAYMENT_REJECTED", detail: `Admin rejected payment: ${body.reason || "No reason"}`, adminName: "Admin" },
+    });
+    return { ok: true };
+  }
+
+  // ─── Workflow: Start project ───
+  @Post("projects/:id/start")
+  async startProject(@Param("id") id: string) {
+    const project = await this.db.clientProject.findUnique({ where: { id } });
+    if (!project) throw new NotFoundException();
+    await this.db.clientProject.update({
+      where: { id },
+      data: { workflow: "ACTIVE", status: "ACTIVE", startDate: new Date() },
+    });
+    await this.db.projectActivity.create({
+      data: { projectId: id, action: "PROJECT_STARTED", detail: "Admin started the project", adminName: "Admin" },
+    });
     return { ok: true };
   }
 }

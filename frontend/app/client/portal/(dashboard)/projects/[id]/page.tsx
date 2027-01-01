@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { portalApi } from "@/services/portalApi";
 import { ArrowLeft, FileText, Receipt, Activity, MessageSquare, Download, Clock, AlertCircle, Send, Search, Filter, ChevronDown, User, Zap, BookOpen, Bug, Wrench, FlaskConical, Layers, ArrowUpNarrowWide, ArrowUp, ArrowDown, Minus, ChevronsUp, X } from "lucide-react";
+import ProjectWorkflow from "./workflow";
 
 type Task = { id: string; title: string; description: string; type: string; status: string; priority: string; assignee: string; labels: string[]; dueDate: string | null; estimatedHours: number | null; actualHours: number | null; parentId: string | null; epic: string | null; storyPoints: number | null; milestone: { id: string; title: string } | null; _count: { comments: number } };
 type TaskDetail = Task & { comments: { id: string; authorName: string; content: string; createdAt: string; client: { name: string; avatar: string } | null }[] };
@@ -10,7 +11,7 @@ type Doc = { id: string; name: string; type: string; mimeType: string; size: num
 type Inv = { id: string; number: string; status: string; issueDate: string; dueDate: string; total: number; currency: string; items: { id: string; description: string; quantity: number; rate: number; amount: number }[] };
 type ActivityItem = { id: string; action: string; detail: string; adminName: string; createdAt: string };
 type Milestone = { id: string; title: string; status: string; dueDate: string | null };
-type ProjectInfo = { id: string; name: string; code: string; description: string; status: string; priority: string; progress: number; startDate: string | null; dueDate: string | null; budget: number | null; milestones: Milestone[]; _count: { tasks: number; documents: number; invoices: number } };
+type ProjectInfo = { id: string; name: string; code: string; description: string; status: string; priority: string; progress: number; startDate: string | null; dueDate: string | null; budget: number | null; milestones: Milestone[]; _count: { tasks: number; documents: number; invoices: number }; workflow: string; requirements: string | null; srsApproved: boolean; quotationApproved: boolean; paymentPlan: string | null; totalAmount: number | null; paidAmount: number; clientCreated: boolean };
 
 const STATUSES = ["TODO", "IN_PROGRESS", "IN_REVIEW", "DONE"];
 const STATUS_LABELS: Record<string, string> = { TODO: "TO DO", IN_PROGRESS: "IN PROGRESS", IN_REVIEW: "IN REVIEW", DONE: "DONE" };
@@ -152,8 +153,13 @@ export default function ProjectDetail() {
         </div>
       </div>
 
+      {/* Workflow pipeline */}
+      {project.workflow && project.workflow !== "ACTIVE" && project.workflow !== "COMPLETED" && (
+        <ProjectWorkflow projectId={id} project={project} docs={docs} onRefresh={load} />
+      )}
+
       {/* SRS Alert */}
-      {!srsDoc && <div className="bg-amber-500/5 border border-amber-500/20 rounded px-3 py-2.5 mb-4 flex items-center gap-2 text-xs"><AlertCircle size={14} className="text-amber-400 shrink-0" /><span className="text-amber-300">SRS Document has not been uploaded yet.</span></div>}
+      {!srsDoc && project.workflow === "ACTIVE" && <div className="bg-amber-500/5 border border-amber-500/20 rounded px-3 py-2.5 mb-4 flex items-center gap-2 text-xs"><AlertCircle size={14} className="text-amber-400 shrink-0" /><span className="text-amber-300">SRS Document has not been uploaded yet.</span></div>}
 
       {/* Jira-style tab nav */}
       <div className="border-b border-gray-800 mb-5 flex gap-0 overflow-x-auto">
