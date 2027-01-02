@@ -30,9 +30,9 @@ The Hero heading can name several audiences. List them in square brackets, separ
 We build and maintain the systems behind [iGaming companies | marketing agencies | SEO teams | your business].
 ```
 
-The hero shows one audience at a time, in the order written, and lists them underneath so a visitor can pick one. Up to six are used. Keep each to about 20 characters so it stays on one line on phones, and put the most general one last: that one is used in the page title and in link previews. The rotation pauses under the pointer, under keyboard focus and off screen, and becomes a plain fade when reduced motion is requested. A heading without brackets is shown as written.
+The hero shows one audience at a time, in the order written, and lists them underneath so a visitor can pick one. Up to six are used. Keep each to about 20 characters so it stays on one line on phones, and put the most general one last: that one is used in the page title and in link previews. The rotation pauses under the pointer, under keyboard focus and off screen, and becomes a plain fade when reduced motion is requested. A list with one audience is shown as an ordinary sentence that stays still, and a heading without brackets is shown as written.
 
-In the admin (Hero, then edit the Hero banner) the same audiences are listed as rows under the Heading field. The arrows on each row change the order, and there are buttons to add or remove an audience.
+In the admin (Hero, then the Hero banner) the same audiences are listed as rows under the Heading field, so nobody has to type the brackets. Each row has arrows to change the order and a button to remove it, and "Add audience" adds a row. Removing the last audience takes the brackets out of the heading, and adding one to a heading without a list puts the list at the end of the heading. `node frontend/tests/integration/hero-audiences.cjs` checks the rows in the admin and the result on the website, then restores the saved content.
 
 Below the heading, the hero plays the videos set in the editor one after another, or shows the hero image. With neither, it shows a built-in illustration of an operations console, labelled as demo data.
 

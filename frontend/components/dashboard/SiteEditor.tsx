@@ -26,7 +26,7 @@ import { ImagePicker } from "./MediaLibrary";
 import { useUi } from "@/contexts/UiProvider";
 import TestimonialFields from "./TestimonialFields";
 import { SITE_AREAS, sectionArea, areaDefinition, sectionMatches } from "@/lib/siteSections";
-import { headlineOptions, withHeadlineOptions } from "@/lib/headline";
+import { MAX_AUDIENCES, headlineOptions, withHeadlineOptions } from "@/lib/headline";
 export { sectionMatches } from "@/lib/siteSections";
 export const blankCard = (): Card => ({
   id: crypto.randomUUID(),
@@ -36,26 +36,36 @@ export const blankCard = (): Card => ({
   button: "",
   href: "",
 });
-/* The Hero heading can name several audiences in square brackets, which the website shows one at a
-   time. This edits that list row by row, so the order can be changed without retyping the heading. */
+/* The Hero heading can name several audiences, which the website shows one at a time. They are kept
+   in the heading itself, in square brackets. This lists them as rows to add, remove and reorder, so
+   nobody has to type the brackets. */
 function HeadlineAudiences({ title, onChange, busy }: { title: string; onChange: (title: string) => void; busy: boolean }) {
  const written = headlineOptions(title);
  const [draft, setDraft] = useState<string[]>(written || []);
- if (!written) return null;
+ if (!written) return <div className="cms-toolbar cms-card-heading"><div><h3>Audiences in the heading</h3><p>The square brackets in the heading are not one complete list, so the audiences cannot be listed here. Write the list as [first | second], or take the brackets out.</p></div></div>;
  /* The rows keep what is being typed (a trailing space, say) for as long as they still describe the heading. */
  const inStep = written.length === draft.length && written.every((option, index) => option === draft[index].replace(/\s+/g, ' ').trim());
  const list = inStep ? draft : written;
  const apply = (next: string[]) => { setDraft(next); onChange(withHeadlineOptions(title, next)); };
  const move = (from: number, to: number) => { const next = [...list]; next.splice(to, 0, next.splice(from, 1)[0]); apply(next); };
+ const named = list.filter(option => option.trim()).length;
+ const note = !list.length ? 'The heading does not name an audience yet. Add one and it goes at the end of the heading.'
+  : named < 2 ? 'With one audience the heading stays still. Add another and the website shows them one at a time.'
+  : 'The website shows these one at a time, in this order. The last one is also used in the page title.';
  return <>
-  <div className="cms-toolbar cms-card-heading"><div><h3>Audiences in the heading</h3><p>The heading shows these one at a time, in this order. The last one is also used in the page title.</p></div><Button startIcon={<Plus size={16}/>} disabled={busy || list.length >= 6} onClick={()=>apply([...list,''])}>Add audience</Button></div>
+  <div className="cms-toolbar cms-card-heading"><div><h3>Audiences in the heading</h3><p>{note}{list.length >= MAX_AUDIENCES ? ' The heading holds ' + MAX_AUDIENCES + ' at most.' : ''}</p></div><Button startIcon={<Plus size={16}/>} disabled={busy || list.length >= MAX_AUDIENCES} onClick={()=>apply([...list,''])}>Add audience</Button></div>
   {list.map((option,index)=><div className="cms-toolbar" key={index}>
    <TextField label={'Audience '+(index+1)} value={option} onChange={e=>apply(list.map((value,i)=>i===index?e.target.value.replace(/[[\]|]/g,''):value))} fullWidth disabled={busy}/>
    <IconButton aria-label={'Move audience '+(index+1)+' up'} disabled={busy || index===0} onClick={()=>move(index,index-1)}><ArrowUp size={16}/></IconButton>
    <IconButton aria-label={'Move audience '+(index+1)+' down'} disabled={busy || index===list.length-1} onClick={()=>move(index,index+1)}><ArrowDown size={16}/></IconButton>
-   <IconButton aria-label={'Remove audience '+(index+1)} disabled={busy || list.length<=2} onClick={()=>apply(list.filter((_,i)=>i!==index))}><Trash2 size={16}/></IconButton>
+   <IconButton aria-label={'Remove audience '+(index+1)} disabled={busy} onClick={()=>apply(list.filter((_,i)=>i!==index))}><Trash2 size={16}/></IconButton>
   </div>)}
  </>;
+}
+function heroHeadingHelp(title: string) {
+ const audiences = headlineOptions(title);
+ if (!audiences) return 'Square brackets hold the list of audiences, for example: the systems behind [iGaming companies | marketing agencies | your business].';
+ return audiences.length ? 'The part in square brackets is the list of audiences. Add, remove or reorder them just below.' : 'To name one or more audiences at the end of this heading, add them just below.';
 }
 function Fields({ item, update, csrf, busy, rootSection, cardArea, updateSection }: {
  item: Card; update: (key: keyof Card, value: string) => void; csrf: string; busy: boolean;
@@ -64,7 +74,7 @@ function Fields({ item, update, csrf, busy, rootSection, cardArea, updateSection
  const area = rootSection ? sectionArea(rootSection) : cardArea || '';
  const buttons = !!rootSection && ['hero','cta','about-cta','faq'].includes(area);
  return <div className="cms-form">
-  {(!rootSection || area !== 'statistics') && <TextField label={rootSection ? 'Heading' : area === 'faq' ? 'Question' : area === 'statistics' ? 'Value' : area === 'tech-stack' ? 'Technology name' : 'Card heading'} value={item.title} onChange={e=>update('title',e.target.value)} fullWidth disabled={busy} helperText={rootSection && area === 'hero' ? (headlineOptions(item.title) ? 'The part in square brackets is the list of audiences the heading rolls through. Change them, or their order, just below.' : 'To roll through several audiences, list them in square brackets: the systems behind [iGaming companies | marketing agencies | your business].') : undefined}/>}
+  {(!rootSection || area !== 'statistics') && <TextField label={rootSection ? 'Heading' : area === 'faq' ? 'Question' : area === 'statistics' ? 'Value' : area === 'tech-stack' ? 'Technology name' : 'Card heading'} value={item.title} onChange={e=>update('title',e.target.value)} fullWidth disabled={busy} helperText={rootSection && area === 'hero' ? heroHeadingHelp(item.title) : undefined}/>}
   {rootSection && area === 'hero' && <HeadlineAudiences title={item.title} onChange={title=>update('title',title)} busy={busy}/>}
   {((rootSection && area !== 'statistics') || (!rootSection && area !== 'tech-stack')) && <TextField label={rootSection ? 'Description' : area === 'faq' ? 'Answer' : area === 'statistics' ? 'Label' : 'Card description'} value={item.description} onChange={e=>update('description',e.target.value)} multiline minRows={area === 'statistics' ? 1 : 3} disabled={busy} fullWidth/>}
   {rootSection && ['hero','about'].includes(area) && <ImagePicker csrf={csrf} value={item.image} onChange={url=>update('image',url)} disabled={busy}/>}
