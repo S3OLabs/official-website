@@ -21,7 +21,6 @@ export type ServiceRecord = {
   updatedAt?: string;
 };
 export type ServiceGroup = { id: string; name: string; services: ServiceRecord[] };
-export type TeamMember = { id: string; name: string; role: string; image: string };
 export type Listing = PageResult<CollectionRecord> & { categories: string[] };
 export type NavLink = { href: string; label: string };
 
@@ -95,8 +94,6 @@ export function getListing(module: 'projects' | 'blog', query: { q?: string; cat
   const search = params.toString();
   return list(module + (search ? '?' + search : ''));
 }
-
-export const getTeam = cache(async (): Promise<TeamMember[]> => publicContent<TeamMember[]>('team').catch(() => []));
 
 type PublishedTestimonial = { id: string; name: string; role: string; company: string; quote: string; rating: number; image: string };
 

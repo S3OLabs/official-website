@@ -75,7 +75,10 @@ const card = (id, title, description) => ({ id, title, description, image: '', b
     for (const route of ['/', '/services', '/services/' + tag]) assert.ok((await html(route)).includes(tag), 'Published service appears on ' + route);
     assert.ok((await html('/services/' + tag)).includes(tag + ' detailed description'));
     await page.getByRole('button', { name: 'Delete ' + tag, exact: true }).click();
+    // While the confirmation is open the row's button is outside the accessibility tree, so the check also waits for the server's answer.
+    const deleted = page.waitForResponse(response => response.request().method() === 'DELETE' && response.url().includes('/api/v1/admin/collections/services/'));
     await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
+    assert.ok((await deleted).ok(), 'Service delete is accepted');
     await page.getByRole('button', { name: 'Delete ' + tag, exact: true }).waitFor({ state: 'hidden' });
     fixtureId = null;
     assert.equal((await api('content/services?q=' + tag)).total, 0);

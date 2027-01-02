@@ -14,11 +14,10 @@ export const AUTOMATION_EXAMPLE = {
     { title: 'Collect', tool: 'ExpiredDomains.net', detail: 'The daily list of dropping domains', count: 1240 },
     { title: 'SEO checks', tool: 'SEO checker', detail: 'Spam and quality signals', count: 312 },
     { title: 'Domain availability', tool: 'WhoisFreaks', detail: 'WHOIS and registration status', count: 96 },
-    { title: 'History', tool: 'Wayback Machine', detail: 'What the site used to be', count: 41 },
     { title: 'Traffic and links', tool: 'Ahrefs', detail: 'Organic traffic and referring domains', count: 12 },
   ] as AutomationStep[],
   result: { title: 'Shortlist', detail: 'Ready for your team to review each morning' },
-  before: 'Five tools, one spreadsheet and most of a working day.',
+  before: 'Four tools, one spreadsheet and most of a working day.',
   after: 'Runs overnight. Your team only reviews the shortlist.',
   note: 'An example workflow with illustrative numbers. Product names belong to their owners and are shown as examples of tools we connect.',
 } as const;

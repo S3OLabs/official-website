@@ -6,7 +6,7 @@ Next.js frontend and NestJS / Prisma / PostgreSQL backend for the S3O Labs websi
 
 ## Official logos
 
-The supplied PNG originals are preserved in `frontend/assets/brand`. The icon is used for browser/device icons and the admin sidebar, the text logo is used in public navigation and the admin workspace, and the combined logo is used in footers and authentication screens. `BrandLogo` shares their sizing and accessible labels while preserving the images' original transparency across light and dark themes.
+The supplied PNG originals are preserved in `frontend/assets/brand`. The icon is used for browser/device icons and the admin sidebar, the text logo is used in public navigation and the admin workspace, and the combined logo is used on the authentication screens. `BrandLogo` shares their sizing and accessible labels while preserving the images' original transparency on light and dark backgrounds.
 
 Run `npm.cmd run brand:prepare` after replacing the originals to regenerate the trimmed WebP files in `frontend/public/brand` and the favicon, app icon and Apple touch icon in `frontend/app`. This only trims transparent margins and resizes the supplied artwork. The two wide logos are saved at 480, 720 and 1200 pixels wide so a page downloads the smallest one that stays sharp.
 
@@ -18,7 +18,7 @@ The Hero heading, description, buttons, videos and image come from the Hero edit
 
 ## Public website
 
-The public pages are in `frontend/app/(site)`: the home page, `/services` with a page for each service, `/about`, `/contact`, `/projects`, `/blog` (shown as Insights) and their detail pages. They share one shell, `frontend/components/site/SiteShell.tsx`, and one stylesheet, `frontend/styles/site.css`. The stylesheet only applies inside the `.site` wrapper, so the admin and sign-in screens keep their own look. Visitors can switch between a light and a dark theme. Entrance and scroll effects are skipped for visitors who ask for reduced motion, and the content stays readable without JavaScript.
+The public pages are in `frontend/app/(site)`: the home page, `/services` with a page for each service, `/about`, `/contact`, `/projects`, `/blog` (shown as Insights) and their detail pages. They share one shell, `frontend/components/site/SiteShell.tsx`, and one stylesheet, `frontend/styles/site.css`. The stylesheet only applies inside the `.site` wrapper, so the admin and sign-in screens keep their own look. The site has one light theme with dark panels, and no theme switch. Entrance and scroll effects are skipped for visitors who ask for reduced motion, and the content stays readable without JavaScript.
 
 Each page shows the first visible section of a website area, so the map in [content management](docs/content-management.md) applies unchanged. A hidden or empty area leaves no gap. Projects and Insights leave the navigation and the sitemap while they have no published records.
 
@@ -32,7 +32,15 @@ We build and maintain the systems behind [iGaming companies | marketing agencies
 
 The hero shows one audience at a time, in the order written, and lists them underneath so a visitor can pick one. Up to six are used. Keep each to about 20 characters so it stays on one line on phones, and put the most general one last: that one is used in the page title and in link previews. The rotation pauses under the pointer, under keyboard focus and off screen, and becomes a plain fade when reduced motion is requested. A heading without brackets is shown as written.
 
+In the admin (Hero, then edit the Hero banner) the same audiences are listed as rows under the Heading field. The arrows on each row change the order, and there are buttons to add or remove an audience.
+
 Below the heading, the hero plays the videos set in the editor one after another, or shows the hero image. With neither, it shows a built-in illustration of an operations console, labelled as demo data.
+
+### Footer
+
+The footer shows the footer text from Site Settings, the service groups, the page links, and any contact details and social links that are filled in. A footer text made of two or three short sentences is set one sentence to a line.
+
+Below them the company name spans the width of the page content (`frontend/components/site/FooterMark.tsx`). Its letters rise into place when the footer is reached. A soft light on them drifts slowly, and keeps level with the pointer while it is over the footer. With reduced motion the name and the light stay still. The name is set in the heading typeface, not with the logo image: the supplied logo artwork has uneven edges that show at that size.
 
 ### Services content
 

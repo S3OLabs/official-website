@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { formatDate, type ServiceGroup, type TeamMember } from '@/lib/site';
+import { formatDate, type ServiceGroup } from '@/lib/site';
 import type { CollectionRecord } from '@/services/cmsApi';
 import type { Section, SiteContent } from '@/types/content';
 import { AUTOMATION_EXAMPLE } from '@/lib/automationExample';
@@ -200,48 +200,6 @@ export function CtaBand({ section, className = '' }: { section: Section; classNa
           </div>
         </div>
       </Reveal>
-    </section>
-  );
-}
-
-export function TeamSection({ members, title = 'The people you will work with.' }: { members: TeamMember[]; title?: string }) {
-  if (!members.length) return null;
-  const portraits = members.some(member => member.image);
-  return (
-    <section id="team" className="section" aria-labelledby="team-title">
-      <div className="wrap">
-        <SectionHead label="Team" id="team-title" title={title} />
-        {portraits ? (
-          <ul className="grid grid-cols-2 gap-x-6 gap-y-12 lg:grid-cols-4">
-            {members.map((member, index) => (
-              <Reveal as="li" key={member.id} delay={(index % 4) * 80}>
-                <div className="card-media aspect-[4/5]">
-                  {member.image ? (
-                    <img src={member.image} alt={member.name} width={800} height={1000} loading="lazy" decoding="async" />
-                  ) : (
-                    <span aria-hidden="true" className="grid h-full w-full place-items-center font-display text-5xl font-semibold tracking-tight text-ink/15">
-                      {member.name.split(/\s+/).slice(0, 2).map(word => word[0]).join('')}
-                    </span>
-                  )}
-                </div>
-                <h3 className="t-h4 mt-5">{member.name}</h3>
-                {member.role && <p className="t-data mt-1 text-muted">{member.role}</p>}
-              </Reveal>
-            ))}
-          </ul>
-        ) : (
-          <div className="grid gap-x-6 lg:grid-cols-12">
-            <ul className="border-b border-line lg:col-span-9 lg:col-start-4">
-              {members.map(member => (
-                <Reveal as="li" key={member.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-6 gap-y-1 border-t border-line py-6 md:py-7">
-                  <h3 className="t-h3">{member.name}</h3>
-                  {member.role && <p className="t-data text-muted">{member.role}</p>}
-                </Reveal>
-              ))}
-            </ul>
-          </div>
-        )}
-      </div>
     </section>
   );
 }

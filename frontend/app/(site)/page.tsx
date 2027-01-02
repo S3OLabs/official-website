@@ -1,13 +1,13 @@
 import type { Metadata } from 'next';
 import { Hero } from '@/components/site/Hero';
 import {
-  AboutIntro, AutomationSection, Company, ContactSection, CtaBand, FaqSection, InsightsTeaser, Process, ServicesSection, Stats, TeamSection, TechStack, WorkTeaser,
+  AboutIntro, AutomationSection, Company, ContactSection, CtaBand, FaqSection, InsightsTeaser, Process, ServicesSection, Stats, TechStack, WorkTeaser,
 } from '@/components/site/sections';
 import { Testimonials } from '@/components/site/Testimonials';
 import { BRAND_SLOGAN } from '@/lib/brand';
 import { plainHeadline } from '@/lib/headline';
 import { JsonLd, clip, pageMeta } from '@/lib/seo';
-import { area, getAllServices, getListing, getSite, getTeam, getTestimonials, groupServices, type ServiceRecord } from '@/lib/site';
+import { area, getAllServices, getListing, getSite, getTestimonials, groupServices, type ServiceRecord } from '@/lib/site';
 
 export async function generateMetadata(): Promise<Metadata> {
   const site = await getSite();
@@ -28,9 +28,8 @@ function automationHref(services: ServiceRecord[]) {
 
 export default async function HomePage() {
   const site = await getSite();
-  const [services, team, testimonials, projects, posts] = await Promise.all([
+  const [services, testimonials, projects, posts] = await Promise.all([
     getAllServices().catch(() => []),
-    getTeam(),
     getTestimonials(),
     getListing('projects').then(result => result.items.slice(0, 3), () => []),
     getListing('blog').then(result => result.items.slice(0, 3), () => []),
@@ -59,7 +58,6 @@ export default async function HomePage() {
       {cta && <CtaBand section={cta} />}
       {section('projects') && <WorkTeaser section={section('projects')} projects={projects} />}
       {testimonials.section && <Testimonials title={testimonials.section.title} text={testimonials.section.description} items={testimonials.cards} />}
-      <TeamSection members={team} />
       {stack && <TechStack section={stack} />}
       {section('blog') && <InsightsTeaser section={section('blog')} posts={posts} />}
       {faq && <FaqSection section={faq} />}

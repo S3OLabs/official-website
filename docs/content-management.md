@@ -17,9 +17,9 @@ The website reads its content from PostgreSQL. There are no sample people, proje
 | Homepage and About call-to-action banners | Contact |
 | Contact heading, email, phone, office and response time | Contact |
 | Company name, footer text and social profiles | Site Settings |
-| Team members, photos, ordering and visibility | Leadership |
+| Team members, photos, ordering and visibility (kept in the admin; the public website has no team section) | Leadership |
 
-The Hero heading can name several audiences in square brackets, separated by a vertical bar, for example `the systems behind [iGaming companies | marketing agencies | your business].` The website then shows them one at a time in that order. Keep each to about 20 characters and put the most general one last; that one is used in the page title. A heading without brackets is shown as written.
+The Hero heading can name several audiences in square brackets, separated by a vertical bar, for example `the systems behind [iGaming companies | marketing agencies | your business].` The website then shows them one at a time in that order. Keep each to about 20 characters and put the most general one last; that one is used in the page title. A heading without brackets is shown as written. The same audiences are listed as rows under the Heading field: use the arrows on a row to change the order, and the buttons to add or remove an audience.
 
 On the website, company highlights appear under **Targets**, the mission under **Vision** and company values under **Ideas**, on the home page and on About.
 

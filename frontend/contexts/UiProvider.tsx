@@ -7,7 +7,7 @@ import { ThemeProvider, createTheme, Snackbar, Alert, Dialog, DialogTitle, Dialo
 type Severity = 'success' | 'error' | 'info' | 'warning';
 type ConfirmOptions = { title?: string; confirmLabel?: string };
 const theme = createTheme({ palette: { primary: { main: '#2563eb' }, secondary: { main: '#60a5fa' } }, typography: { fontFamily: 'var(--font-dm), sans-serif', button: { textTransform: 'none', fontWeight: 600 } }, shape: { borderRadius: 10 } });
-const Context = createContext<{notify:(message:string,severity?:Severity)=>void;confirm:(message:string,options?:ConfirmOptions)=>Promise<boolean>;darkMode:boolean;toggleDarkMode:()=>void} | null>(null);
+const Context = createContext<{notify:(message:string,severity?:Severity)=>void;confirm:(message:string,options?:ConfirmOptions)=>Promise<boolean>} | null>(null);
 export function useUi() { const value=useContext(Context); if(!value)throw Error('UiProvider is required'); return value; }
 
 export function UiProvider({children}:{children:React.ReactNode}) {
@@ -18,31 +18,8 @@ export function UiProvider({children}:{children:React.ReactNode}) {
   const [confirmOptions,setConfirmOptions]=useState<ConfirmOptions>({});
   const resolver=useRef<((value:boolean)=>void)|null>(null);
   const [mounted,setMounted]=useState(false);
-  const [darkMode,setDarkMode]=useState(false);
 
-  // The public website is light unless the visitor chose dark; the admin and sign-in pages style themselves.
-  useEffect(()=>{
-    setMounted(true);
-    try {
-      const dark = localStorage.getItem('s3olabs-theme') === 'dark';
-      setDarkMode(dark);
-      if (dark) document.documentElement.setAttribute('data-theme', 'dark');
-      else document.documentElement.removeAttribute('data-theme');
-    } catch {}
-  },[]);
-
-  const toggleDarkMode = useCallback(() => {
-    setDarkMode(prev => {
-      const next = !prev;
-      if (next) {
-        document.documentElement.setAttribute('data-theme', 'dark');
-      } else {
-        document.documentElement.removeAttribute('data-theme');
-      }
-      try { localStorage.setItem('s3olabs-theme', next ? 'dark' : 'light'); } catch {}
-      return next;
-    });
-  }, []);
+  useEffect(()=>{ setMounted(true); },[]);
 
   const notify=useCallback((message:string,severity:Severity='info')=>{setQueue(q=>[...q,{id:++sequence.current,message,severity}]);},[]);
   const confirm=useCallback((message:string,options:ConfirmOptions={})=>new Promise<boolean>(resolve=>{resolver.current?.(false);resolver.current=resolve;setConfirmOptions(options);setQuestion(message);}),[]);
@@ -51,7 +28,7 @@ export function UiProvider({children}:{children:React.ReactNode}) {
 
   return (
     <ThemeProvider theme={pathname?.startsWith('/admin') ? adminTheme : theme}>
-      <Context.Provider value={{notify,confirm,darkMode,toggleDarkMode}}>
+      <Context.Provider value={{notify,confirm}}>
         {children}
         {mounted && (
           <>

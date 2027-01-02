@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { BRAND_FORMULA } from '@/lib/brand';
-import { parseHeadline, spokenHeadline } from '@/lib/headline';
+import { parseHeadline, plainHeadline, spokenHeadline } from '@/lib/headline';
 import type { Section } from '@/types/content';
 import { Console } from './Console';
 import { HeroHeadline } from './HeroHeadline';
@@ -36,10 +36,11 @@ export function Formula({ className = '' }: { className?: string }) {
 
 export function Hero({ section }: { section: Section }) {
   const rotating = parseHeadline(section.title);
+  const title = plainHeadline(section.title);
   /* The type size follows the longest line the visitor will see. */
   const length = rotating
     ? Math.max(...rotating.phrases.map(phrase => (rotating.before + ' ' + phrase).length))
-    : section.title.length;
+    : title.length;
   const size = length > 76 ? 'sm' : length > 52 ? 'md' : undefined;
   const videos = (section.videos || []).filter(Boolean);
   const media = Boolean(videos.length || section.image);
@@ -50,7 +51,7 @@ export function Hero({ section }: { section: Section }) {
           <HeroHeadline id="hero-title" before={rotating.before} options={rotating.options} phrases={rotating.phrases} spoken={spokenHeadline(section.title)} size={size} />
         ) : (
           <h1 id="hero-title" className="t-hero words words--load" data-size={size}>
-            <Words text={section.title} />
+            <Words text={title} />
           </h1>
         )}
         <div className="mt-8 grid gap-8 md:mt-10 md:grid-cols-[minmax(0,34rem)_auto] md:items-end md:justify-between">

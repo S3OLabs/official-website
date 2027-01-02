@@ -2,16 +2,14 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { Menu, Moon, Sun, X } from 'lucide-react';
+import { Menu, X } from 'lucide-react';
 import { BrandLogo } from '@/components/shared/BrandLogo';
-import { useUi } from '@/contexts/UiProvider';
 import { ArrowIcon, SmartLink } from './links';
 
 type NavLink = { href: string; label: string };
 
 export function Nav({ links, contactHref, email }: { links: NavLink[]; contactHref: string; email?: string }) {
   const pathname = usePathname() || '/';
-  const { darkMode, toggleDarkMode } = useUi();
   const [open, setOpen] = useState(false);
   const [hidden, setHidden] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -65,9 +63,6 @@ export function Nav({ links, contactHref, email }: { links: NavLink[]; contactHr
           ))}
         </nav>
         <div className="nav__tools">
-          <button type="button" className="nav__icon" onClick={toggleDarkMode} aria-label={darkMode ? 'Switch to light theme' : 'Switch to dark theme'}>
-            {darkMode ? <Sun size={18} strokeWidth={1.75} aria-hidden="true" /> : <Moon size={18} strokeWidth={1.75} aria-hidden="true" />}
-          </button>
           {contactHref && (
             <SmartLink href={contactHref} className="nav__cta btn btn--primary btn--sm">
               <span>Start a project</span>

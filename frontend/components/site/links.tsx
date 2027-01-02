@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { CSSProperties, ReactNode } from 'react';
-import { ArrowDown, ArrowRight, ArrowUpRight } from 'lucide-react';
+import { ArrowDown, ArrowRight, ArrowUp, ArrowUpRight } from 'lucide-react';
 
 type LinkProps = {
   href: string;
@@ -27,7 +27,7 @@ export function SmartLink({ href, children, ...rest }: LinkProps) {
   );
 }
 
-const ARROWS = { 'up-right': ArrowUpRight, right: ArrowRight, down: ArrowDown } as const;
+const ARROWS = { 'up-right': ArrowUpRight, right: ArrowRight, down: ArrowDown, up: ArrowUp } as const;
 export type ArrowDirection = keyof typeof ARROWS;
 
 /* Two stacked arrows: on hover or focus of the nearest .btn or .hoverable, one leaves as the other arrives. */

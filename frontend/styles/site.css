@@ -9,7 +9,7 @@
  * on the same element always wins.
  *
  * Contents
- *   1. Tokens (light, dark, and panels that stay dark or indigo inside either theme)
+ *   1. Tokens (the light page, and the panels that are dark or indigo)
  *   2. Base elements and type scale
  *   3. Layout
  *   4. Motion: load-time entrances, scroll reveals, scroll-linked effects
@@ -61,28 +61,7 @@
   text-rendering: optimizeLegibility;
 }
 
-html[data-theme='dark'] .site {
-  --paper: 10 12 26;
-  --paper-2: 15 18 36;
-  --surface: 20 23 44;
-  --ink: 241 241 247;
-  --ink-2: 203 205 222;
-  --muted: 152 156 183;
-  --line: 255 255 255;
-  --line-a: 0.13;
-  --accent: 152 142 255;
-  --accent-fill: 98 82 240;
-  --accent-strong: 120 106 250;
-  --accent-soft: 32 29 78;
-  --night: 5 6 16;
-  --night-2: 16 18 36;
-  --ok: 74 201 151;
-  --warn: 233 170 82;
-  --bad: 245 112 124;
-  color-scheme: dark;
-}
-
-/* Panels that stay dark in both themes: navigation bar, hero stage, company chapter, footer. */
+/* Dark panels on the light page: navigation bar, hero stage, company chapter, footer. */
 .site .on-night {
   --paper: var(--night);
   --paper-2: var(--night-2);
@@ -120,7 +99,6 @@ html[data-theme='dark'] .site {
 }
 
 html:has(.site) { background: rgb(243 243 247); }
-html[data-theme='dark']:has(.site) { background: rgb(10 12 26); }
 body:has(.site) { background: transparent; color: inherit; }
 
 /* ------------------------------------------------- 2. Base elements and type */
@@ -369,6 +347,8 @@ body:has(.site) { background: transparent; color: inherit; }
 :where(.site) :is(.btn, .hoverable):is(:hover, :focus-visible) .btn__icon[data-dir='right'] svg:nth-child(1) { transform: translateX(190%); }
 :where(.site) .btn__icon[data-dir='down'] svg:nth-child(2) { transform: translateY(-190%); }
 :where(.site) :is(.btn, .hoverable):is(:hover, :focus-visible) .btn__icon[data-dir='down'] svg:nth-child(1) { transform: translateY(190%); }
+:where(.site) .btn__icon[data-dir='up'] svg:nth-child(2) { transform: translateY(190%); }
+:where(.site) :is(.btn, .hoverable):is(:hover, :focus-visible) .btn__icon[data-dir='up'] svg:nth-child(1) { transform: translateY(-190%); }
 
 :where(.site) .btn--primary { background: rgb(var(--accent-fill)); color: #fff; }
 :where(.site) .btn--primary .btn__icon { background: rgb(255 255 255 / 0.16); }
@@ -588,7 +568,135 @@ body:has(.site) { background: transparent; color: inherit; }
   :where(.site) :is(.nav__menu, .nav__menu-link, .nav__menu-foot) { transition: none; }
 }
 
-:where(.site) .footer-logo { width: min(250px, 70vw); padding: 0; }
+/* Footer: a closing line and the site map, then the company name standing on the bottom edge of
+   the page. The sheet has rounded shoulders and slides a little way over the section above it. */
+:where(.site) .foot {
+  --foot-r: clamp(18px, 2.2vw, 32px);
+  position: relative;
+  z-index: 1;
+  margin-top: calc(var(--foot-r) * -1);
+  border-radius: var(--foot-r) var(--foot-r) 0 0;
+  overflow: hidden;
+}
+:where(.site) .foot__top {
+  display: grid;
+  gap: clamp(48px, 7vw, 72px) 24px;
+  padding-block: clamp(64px, 8.5vw, 124px) clamp(48px, 6vw, 84px);
+}
+/* The line is sized from the width of its own column, so a short sentence keeps to one line
+   whether the column has the whole footer or shares it with three lists of links. */
+:where(.site) .foot__lead { container-type: inline-size; }
+:where(.site) .foot__line {
+  max-width: 15em;
+  font-family: var(--font-display), ui-sans-serif, system-ui, sans-serif;
+  font-size: clamp(2rem, 1.2rem + 3vw, 3.75rem);
+  font-size: clamp(1.75rem, 10.2cqw, 3.75rem);
+  font-weight: 600;
+  line-height: 1.04;
+  letter-spacing: -0.024em;
+  text-wrap: balance;
+}
+/* Each sentence rises as one line (the .w and .wi pair from the word reveals, at block size). */
+:where(.site) .foot__line .foot__sentence { display: block; }
+:where(.site) .foot__sentence + .foot__sentence { color: rgb(var(--muted)); }
+:where(.site) .foot__action { margin-top: clamp(28px, 3.2vw, 44px); }
+
+:where(.site) .foot__nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 44px 24px; }
+:where(.site) .foot__col--wide { grid-column: 1 / -1; }
+:where(.site) .foot__label { display: flex; align-items: center; gap: 10px; }
+:where(.site) .foot__label::before { content: ''; width: 6px; height: 6px; background: rgb(var(--accent)); }
+:where(.site) .foot__list {
+  display: grid;
+  gap: 13px;
+  margin-top: 22px;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  color: rgb(var(--ink-2));
+}
+:where(.site) .foot__list .link:is(:hover, :focus-visible) { color: rgb(var(--ink)); }
+:where(.site) .foot__social { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 22px; font-size: 0.9375rem; color: rgb(var(--ink-2)); }
+
+:where(.site) .foot__legal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 32px;
+  padding-block: 20px;
+  border-top: 1px solid rgb(var(--line) / var(--line-a));
+  font-size: 0.8125rem;
+  color: rgb(var(--muted));
+}
+:where(.site) .foot__up { display: inline-flex; align-items: center; gap: 12px; border-radius: 8px; font-weight: 500; color: rgb(var(--ink-2)); }
+@media (min-width: 640px) {
+  :where(.site) .foot__nav[data-columns='3'] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  :where(.site) .foot__col--wide { grid-column: auto; }
+}
+@media (min-width: 1080px) {
+  :where(.site) .foot__top { grid-template-columns: minmax(0, 1fr) auto; column-gap: clamp(48px, 6vw, 112px); }
+  :where(.site) .foot__nav { display: flex; align-items: flex-start; gap: clamp(44px, 5.2vw, 88px); }
+  :where(.site) .foot__col { min-width: 8.5rem; max-width: 17rem; }
+}
+
+/* The company name. --fit is the width of the whole name in em, so the font size that makes it
+   span its container is the container width divided by it. Each letter paints the same two layers,
+   a faint tone and a round light, and shifts the light by its own position (--x), which makes the
+   light read as one pool across the name. FooterMark.tsx measures --fit and --x and moves the light. */
+:where(.site) .mark {
+  container-type: inline-size;
+  --mx: 31cqw;
+  --my: 0.44em;
+  --r: max(9.5rem, 23cqw);
+  margin-top: clamp(10px, 1.8vw, 28px);
+  pointer-events: none;
+  user-select: none;
+}
+:where(.site) .mark__line {
+  display: flex;
+  height: 0.762em; /* from just above the tallest letter down to the baseline */
+  overflow: hidden;
+  font-family: var(--font-display), ui-sans-serif, system-ui, sans-serif;
+  font-size: calc((min(100vw, 1440px) - 2 * var(--pad)) / var(--fit, 4));
+  font-size: calc(100cqw / var(--fit, 4));
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+:where(.site) .mark[data-deep='true'] .mark__line { height: 0.96em; }
+:where(.site) .mark__gap { flex: none; width: 0.2em; }
+:where(.site) .mark__ch {
+  --l0: rgb(232 229 255);
+  --l1: rgb(152 142 255);
+  --l2: rgb(98 82 240 / 0.5);
+  --b0: rgb(255 255 255 / 0.13);
+  --b1: rgb(255 255 255 / 0.05);
+  flex: none;
+  margin: -0.1em -0.02em 0 0;
+  color: transparent;
+  background-image:
+    radial-gradient(circle var(--r) at calc(var(--mx) - var(--x, 0) * 1em) var(--my), var(--l0), var(--l1) 24%, var(--l2) 56%, transparent),
+    linear-gradient(180deg, var(--b0) 14%, var(--b1) 76%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+:where(.site) .mark__ch:last-child { margin-right: 0; }
+/* The figure in the name is the white letter of the logo. */
+:where(.site) .mark__ch--digit {
+  --l0: #fff;
+  --l1: rgb(222 219 255);
+  --l2: rgb(168 160 255 / 0.5);
+  --b0: rgb(255 255 255 / 0.23);
+  --b1: rgb(255 255 255 / 0.1);
+}
+.js :where(.site) .mark__ch {
+  transform: translate3d(0, 0.86em, 0);
+  transition: transform 1.3s var(--ease-out) calc(var(--i, 0) * 70ms + 60ms);
+}
+.js :where(.site) .mark[data-in='true'] .mark__ch { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .js :where(.site) .mark__ch { transform: none; transition: none; }
+}
 
 /* --------------------------------------------------- 7. Home page sections */
 

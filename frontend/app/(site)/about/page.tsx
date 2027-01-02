@@ -3,10 +3,10 @@ import { ButtonLink } from '@/components/site/links';
 import { Reveal } from '@/components/site/motion';
 import { PageHeader } from '@/components/site/PageParts';
 import { SectionHead } from '@/components/site/SectionHead';
-import { Company, CtaBand, Process, Stats, TeamSection } from '@/components/site/sections';
+import { Company, CtaBand, Process, Stats } from '@/components/site/sections';
 import { BRAND_SLOGAN, BRAND_STORY } from '@/lib/brand';
 import { JsonLd, breadcrumbs, pageMeta, siteOrigin } from '@/lib/seo';
-import { area, getNavigation, getSite, getTeam } from '@/lib/site';
+import { area, getNavigation, getSite } from '@/lib/site';
 
 const CRUMBS = [{ name: 'Home', path: '/' }, { name: 'About', path: '/about' }];
 
@@ -21,7 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function AboutPage() {
-  const [site, team, navigation, origin] = await Promise.all([getSite(), getTeam(), getNavigation(), siteOrigin()]);
+  const [site, navigation, origin] = await Promise.all([getSite(), getNavigation(), siteOrigin()]);
   const about = area(site, 'about');
   const process = area(site, 'process');
   const stats = area(site, 'statistics');
@@ -62,7 +62,6 @@ export default async function AboutPage() {
 
       <Company vision={area(site, 'mission')} ideas={area(site, 'values')} targets={area(site, 'features')} />
       {process && <Process section={process} />}
-      <TeamSection members={team} />
       {cta && navigation.contactHref && <CtaBand section={cta} className="pb-[clamp(72px,9.5vw,148px)]" />}
 
       <JsonLd

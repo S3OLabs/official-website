@@ -11,9 +11,9 @@ export const metadata: Metadata = {
 };
 
 /* Runs before first paint. It marks that scripts are available (scroll reveals only hide content
-   when they can show it again) and restores a saved dark theme for the public website. If the
-   page scripts never start, the mark is removed so nothing stays hidden. */
-const bootScript = `(function(){var d=document.documentElement;d.classList.add('js');try{if(localStorage.getItem('s3olabs-theme')==='dark')d.setAttribute('data-theme','dark')}catch(e){}setTimeout(function(){if(!window.__s3oReady)d.classList.remove('js')},6000)})()`;
+   when they can show it again). If the page scripts never start, the mark is removed so nothing
+   stays hidden. */
+const bootScript = `(function(){var d=document.documentElement;d.classList.add('js');setTimeout(function(){if(!window.__s3oReady)d.classList.remove('js')},6000)})()`;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
@@ -21,7 +21,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <head>
         <script dangerouslySetInnerHTML={{ __html: bootScript }} />
       </head>
-      <body>
+      <body suppressHydrationWarning>
         <UiProvider>{children}</UiProvider>
       </body>
     </html>
